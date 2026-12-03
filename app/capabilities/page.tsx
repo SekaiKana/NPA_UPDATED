@@ -2,8 +2,6 @@
 
 import { useLang } from '@/components/LangContext';
 import Reveal from '@/components/motion/Reveal';
-import FloatingText from '@/components/motion/FloatingText';
-import FogReveal from '@/components/ui/FogReveal';
 import DisplayReveal from '@/components/motion/DisplayReveal';
 import Decode from '@/components/motion/Decode';
 import Drift from '@/components/motion/Drift';
@@ -36,11 +34,7 @@ export default function CapabilitiesPage() {
             </DisplayReveal>
           </Drift>
           <Reveal delay={0.12} className={shell.lead}>
-            {/* The haze the cursor wipes clear. Inside the reveal, so the
-                paragraph is what it blurs. */}
-            <FogReveal>
-              <FloatingText className="body" text={t('cap.desc')} />
-            </FogReveal>
+            <p className="body">{t('cap.desc')}</p>
           </Reveal>
         </div>
       </header>

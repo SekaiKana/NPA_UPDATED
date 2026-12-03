@@ -30,9 +30,9 @@ const LEAD_CAPABILITIES = ['1', '2', '3'] as const;
  */
 const TEASED_CAPABILITY = '7';
 
-/* Flexibility first, then ownership, and the sprint length last: it is a
-   supporting fact, not the pitch. */
-const SPECS = ['3', '2', '1'] as const;
+/* Ownership, then the first-version guide. Two weeks is typical for a
+   tight scope, not a universal promise. */
+const SPECS = ['3', '1'] as const;
 
 export default function Home() {
   const { t } = useLang();
@@ -53,9 +53,11 @@ export default function Home() {
               <DisplayReveal immediate delay={0.15}>
                 {t('home.hero.l1')}
               </DisplayReveal>
-              <DisplayReveal immediate delay={0.24}>
-                {t('home.hero.l2')}
-              </DisplayReveal>
+              {t('home.hero.l2') && (
+                <DisplayReveal immediate delay={0.24}>
+                  {t('home.hero.l2')}
+                </DisplayReveal>
+              )}
               <DisplayReveal immediate delay={0.33} className={styles.heroAccent}>
                 {t('home.hero.l3')}
               </DisplayReveal>
@@ -64,7 +66,7 @@ export default function Home() {
 
           <Drift className={styles.heroFoot} depth={0.06} fade={1}>
             <Reveal delay={0.5}>
-              <p className="body-lg">{t('home.hero.sub')}</p>
+              <p className={styles.heroSub}>{t('home.hero.sub')}</p>
             </Reveal>
           </Drift>
         </div>
@@ -123,10 +125,7 @@ export default function Home() {
       </section>
 
       {/* ---------- THE REEL ----------
-          After the list of what we build, the how, shown rather than told.
-          Its last two shots land on the same fourteen days and full ownership
-          the datasheet below then states, so the figures arrive as a summary
-          of something already seen. */}
+          After the list of what we build, the sequence of a project. */}
       <Reel />
 
       {/* ---------- THE EDGE ---------- */}

@@ -7,14 +7,14 @@ import type { Metadata } from 'next';
  * inheriting the homepage's from the root layout.
  */
 export const metadata: Metadata = {
-  title: 'What we do | Neural Point Analytica',
+  title: 'Capabilities | Neural Point Analytica',
   description:
-    'The kinds of software we build: web platforms, AI and RAG systems, internal tools, data pipelines, analytics, prototypes and interactive 3D sites.',
+    'Web applications, internal systems, AI systems and RAG, data engineering, analysis, prototypes and interactive 3D.',
   alternates: { canonical: '/capabilities' },
   openGraph: {
-    title: 'What we do | Neural Point Analytica',
+    title: 'Capabilities | Neural Point Analytica',
     description:
-      'The kinds of software we build: web platforms, AI and RAG systems, internal tools, data pipelines, analytics, prototypes and interactive 3D sites.',
+      'Web applications, internal systems, AI systems and RAG, data engineering, analysis, prototypes and interactive 3D.',
     url: '/capabilities',
     siteName: 'Neural Point Analytica',
     locale: 'en_US',

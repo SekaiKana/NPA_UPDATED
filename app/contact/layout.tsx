@@ -9,12 +9,12 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Contact | Neural Point Analytica',
   description:
-    'Tell us what you are working on. We reply within one business day.',
+    'Contact Neural Point Analytica. A full specification is not required.',
   alternates: { canonical: '/contact' },
   openGraph: {
     title: 'Contact | Neural Point Analytica',
     description:
-      'Tell us what you are working on. We reply within one business day.',
+      'Contact Neural Point Analytica. A full specification is not required.',
     url: '/contact',
     siteName: 'Neural Point Analytica',
     locale: 'en_US',

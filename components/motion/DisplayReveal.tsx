@@ -26,8 +26,16 @@ interface DisplayRevealProps {
  *
  * The split is reverted on cleanup, restoring the original DOM so screen
  * readers and text selection are unaffected.
+ *
+ * String children remount the inner instance when the text changes (language
+ * toggle). Otherwise SplitText keeps the previous locale inside its wrappers.
  */
-export default function DisplayReveal({
+export default function DisplayReveal(props: DisplayRevealProps) {
+  const textKey = typeof props.children === 'string' ? props.children : 'node';
+  return <DisplayRevealInner key={textKey} {...props} />;
+}
+
+function DisplayRevealInner({
   children,
   className = '',
   delay = 0,

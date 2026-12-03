@@ -182,10 +182,6 @@ export default function ContactPage() {
                 {EMAIL}
               </a>
             </div>
-
-            <div className={styles.asideBlock}>
-              <Decode className="label" text={t('contact.located')} />
-            </div>
           </Reveal>
         </div>
       </section>

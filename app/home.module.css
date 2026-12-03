@@ -37,6 +37,20 @@
   margin-block: var(--s-2);
 }
 
+/* Kana and kanji fill the whole em box where Garamond's capitals fill about
+   two thirds of it, so the same number reads far bigger. 0.55 of `.d-xl` at
+   every point of the clamp puts the longest Japanese line (ソフトウェアとAIの)
+   at the width of "development.", so the two languages occupy the same
+   footprint and both clear the cluster.
+
+   Leading opens to 1.2 because each line sits in its own reveal mask, one
+   line box tall: at the Latin 1.02 the Mincho glyph box overhangs the top of
+   that mask by ~0.15em and the strokes along the top are shaved off. */
+:global(html[lang='ja']) .heroTitle {
+  font-size: clamp(1.9rem, 6.1vw, 6.1rem);
+  line-height: 1.2;
+}
+
 .heroAccent :global(.split-inner),
 .heroAccent {
   color: var(--accent);
@@ -55,10 +69,31 @@
    used to occupy would otherwise sit empty and pull the rule short. */
 .heroFoot {
   display: grid;
-  gap: var(--s-4);
+  gap: var(--s-3);
   align-items: end;
   padding-top: var(--s-3);
   border-top: 1px solid var(--rule);
+  /* Wide enough for one or two natural lines; the cluster sits above/right. */
+  max-width: min(44rem, 72%);
+}
+
+.heroSub {
+  font-size: clamp(1.05rem, 1.35vw, 1.2rem);
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--ink) 78%, var(--ink-2));
+  max-width: 100%;
+  text-wrap: wrap;
+}
+
+:global(html[lang='ja']) .heroSub {
+  line-height: 1.75;
+  line-break: strict;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 880px) {
+  .heroFoot { max-width: 100%; }
 }
 
 @keyframes trail {
@@ -134,6 +169,9 @@
 
 .approachTitle { max-width: 14ch; }
 
+/* Same reason as the subpage titles: 14ch slices a Japanese line mid-word. */
+:global(html[lang='ja']) .approachTitle { max-width: 10em; }
+
 .specPanel {
   padding: var(--s-4);
 }
@@ -194,8 +232,7 @@
    with the cluster's slot in flow above the headline (see
    HeroField.module.css), so the art gets exactly the room the
    type leaves and nothing overlaps. On its side, a tablet gets
-   the wide arrangement, with the Japanese headline set a little
-   smaller because its longest line is five full-width characters.
+   the wide arrangement unchanged.
 
    This band used to keep the art in a fixed upper slot, let the
    headline fall across it and lay a dark scrim over the overlap;
@@ -208,10 +245,6 @@
     align-items: stretch;
     justify-content: flex-end;
   }
-}
-
-@media (min-width: 721px) and (max-width: 1099px) and (orientation: landscape) {
-  :global(html[lang='ja']) .hero .heroTitle { font-size: 9vw; }
 }
 
 /* =============================================================
@@ -238,8 +271,22 @@
   .hero:global(.invert.invert-stage) {
     background: var(--ground-ink);
   }
-  /* With no art above it, the headline is centred in the dark. */
+  /* With no art beside it, the headline is centred in the dark, both ways:
+     left-aligned type would leave the right of the screen empty where the
+     cluster used to be. */
   .hero { align-items: center; }
+  .heroInner { text-align: center; }
+
+  /* No cluster to clear, so the Japanese headline is sized to the screen:
+     its long first line (about 9.3em with the AI) fills the measure. It
+     also keeps the band the three English lines take, with its two lines
+     centred in it, so the headline, the rule and the standfirst sit at the
+     same height in either language. */
+  :global(html[lang='ja']) .heroTitle {
+    font-size: calc((100vw - 2 * var(--gutter)) / 9.6);
+    min-height: calc(3 * 1.02 * clamp(3.5rem, 11vw, 11rem));
+    justify-content: center;
+  }
 }
 
 @media (max-width: 880px) {

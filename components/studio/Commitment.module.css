@@ -11,6 +11,9 @@
   max-width: 18ch;
 }
 
+/* 18ch is about nine kanji and was breaking the last phrase in half. */
+:global(html[lang='ja']) .title { max-width: 12em; }
+
 .steps {
   display: flex;
   flex-direction: column;

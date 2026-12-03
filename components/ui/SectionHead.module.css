@@ -19,6 +19,9 @@
 
 .title { max-width: 16ch; }
 
+/* 16ch is roughly eight kanji and was cutting Japanese section titles mid-phrase. */
+:global(html[lang='ja']) .title { max-width: 12em; }
+
 .aside {
   display: flex;
   flex-direction: column;

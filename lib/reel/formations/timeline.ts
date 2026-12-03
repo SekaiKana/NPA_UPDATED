@@ -5,21 +5,21 @@ import { sortKey } from './shared';
 
 const WEEKS = 2;
 const DAYS = WEEKS * 7;
-const DEPLOY_DAYS = [7, 14];
+/* First-version handoff only — not a weekly release cadence. */
+const DEPLOY_DAYS = [14];
 
 /**
- * Shot 4: a two week sprint to MVP.
+ * Shot 4: two weeks to a first version.
  *
  * A timeline of two weeks, ticked by the day, with a walnut playhead the
  * visitor drives by scrolling. The points waiting to become software hang as
  * a haze over the days still to come; as the playhead crosses each day, that
  * day's share condenses out of the haze into a column, bottom up, so the
  * sprint reads as work being laid down rather than as a bar chart animating.
- * At the end of each week a deploy flag goes up, because that is when one
- * does, and the week counter rolls over with it.
+ * A deploy flag rises at the end for the first version.
  *
- * Counted in weeks, not days: the site states the sprint as two weeks, and a
- * large 14 in the corner of the frame said it the other way.
+ * Counted in weeks, not days: the site states a tight first version as about
+ * two weeks, and a large 14 in the corner of the frame said it the other way.
  */
 export class TimelineFormation implements Formation {
   readonly kind = 'shape' as const;
@@ -196,7 +196,7 @@ export class TimelineFormation implements Formation {
         label(g, name, this.x0 + (w * 7 + 3.5) * this.dayW, this.axisY + 22, 0.2, 'center');
       }
 
-      // Deploy flags, raised at the end of each week on the site's spring.
+      // Deploy flag at the end of the first-version window.
       g.font = `600 ${portrait ? 11 : 12}px ${theme.label}`;
       DEPLOY_DAYS.forEach((w, k) => {
         /* The last flag has to go up inside the fortnight, not at its edge:
@@ -257,8 +257,8 @@ export class TimelineFormation implements Formation {
       return;
     }
 
-    /* The counter rolls, like an odometer, over the last half day of the
-       week: it lands on 02 just as the first deploy flag goes up. */
+    /* The counter rolls, like an odometer, over the last half day of each
+       week on the two-week first-version window. */
     const size = clamp(H * 0.15, 48, 140);
     const roll = whole < WEEKS ? smoothstep(6.45 / 7, 1, weeks - Math.floor(weeks)) : 0;
     const now = pad(whole);

@@ -16,7 +16,7 @@
   display: flex;
   justify-content: center;
   padding-inline: var(--island-top);
-  /* Only the pill takes the pointer; the strip either side stays the page's. */
+  /* Only the pill and language slot take the pointer. */
   pointer-events: none;
 
   --island-top: 12px;
@@ -153,37 +153,51 @@
 .link:hover,
 .active { color: var(--ink); }
 
-/* ---- Language ---- */
+/* ---- Language: one toggle, fixed top-right ---- */
 
-.lang {
+.langSlot {
+  position: absolute;
+  top: 0;
+  right: var(--island-top);
+  z-index: 1;
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  padding-inline: 8px;
+  height: 52px;
+}
+
+.langToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  height: 40px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--ground) 82%, transparent);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  box-shadow: var(--glass-shadow);
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  transition: background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
 }
 
-.langItem {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* Two letters make a target a thumb cannot hit; each button is the
-   pill's full 40px tall and padded to about 32 wide. */
-.lang button {
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-  padding-inline: 0.45rem;
-  border-radius: 999px;
+.langToggle:hover {
+  background: color-mix(in srgb, var(--ground) 90%, transparent);
 }
 
 .langOn { color: var(--ink); }
 .langOff { color: var(--ink-3); }
-.langOff:hover { color: var(--ink-2); }
-.langSlash { color: var(--ink-3); opacity: 0.6; }
+.langSep { color: var(--ink-3); opacity: 0.55; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .langToggle { background: color-mix(in srgb, var(--ground) 94%, transparent); }
+}
 
 /* ---- Call to action: a pill inside the pill ---- */
 
@@ -246,8 +260,7 @@
 /* ---- Compact ---- */
 
 .pill[data-mode='compact'] { padding: 4px; }
-.pill[data-mode='compact'] .links,
-.pill[data-mode='compact'] .lang { display: none; }
+.pill[data-mode='compact'] .links { display: none; }
 
 /* ---- The menu (phones and small tablets) ---- */
 
@@ -294,7 +307,14 @@
   border-top: 1px solid var(--rule);
 }
 
-.mRow .lang { padding-inline: 0; margin-left: -0.45rem; }
+.mRow .langToggle {
+  height: 40px;
+  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 10px;
+  margin-left: -10px;
+}
 
 .mFoot {
   display: flex;
@@ -330,9 +350,10 @@
 
 @media (max-width: 880px) {
   .links,
-  .lang,
   .cta { display: none; }
-  .mRow .lang { display: flex; }
+  /* On phones the language control lives in the open menu, not as a
+     second island competing with the mark and burger. */
+  .langSlot { display: none; }
   .burger { display: flex; }
 
   .pill { padding: 4px; min-width: 9.5rem; }

@@ -2,8 +2,6 @@
 
 import { useLang } from '@/components/LangContext';
 import Reveal from '@/components/motion/Reveal';
-import FloatingText from '@/components/motion/FloatingText';
-import FogReveal from '@/components/ui/FogReveal';
 import LinkedInMark from '@/components/ui/LinkedInMark';
 import DisplayReveal from '@/components/motion/DisplayReveal';
 import Decode from '@/components/motion/Decode';
@@ -52,11 +50,7 @@ export default function StudioPage() {
             </DisplayReveal>
           </Drift>
           <Reveal delay={0.12} className={shell.lead}>
-            {/* The haze the cursor wipes clear. Inside the reveal, so the
-                paragraph is what it blurs. */}
-            <FogReveal>
-              <FloatingText className="body" text={t('studio.desc')} />
-            </FogReveal>
+            <p className="body">{t('studio.desc')}</p>
           </Reveal>
         </div>
       </header>
@@ -114,7 +108,7 @@ export default function StudioPage() {
                   /* Four entries would otherwise give a screen reader four
                      links all called "LinkedIn" with nothing to tell them
                      apart. The visible label stays short. */
-                  aria-label={`${member.name} on LinkedIn`}
+                  aria-label={t('a11y.linkedin').replace('{name}', member.name)}
                 >
                   <LinkedInMark className={styles.memberMark} />
                   <span className="link-u">{t('studio.linkedin')}</span>

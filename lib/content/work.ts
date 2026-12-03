@@ -34,9 +34,9 @@ export interface WorkItem {
 export const WORK: WorkItem[] = [
   {
     slug: 'platform-build',
-    title: 'Multi-tenant platform build',
+    title: 'Multi-tenant web application',
     summary:
-      'A full-stack product built end to end for a team that needed to serve many customers from one system: architecture, data model, application and deployment.',
+      'Architecture, data model, application and deployment for a multi-tenant product.',
     sector: 'Placeholder',
     year: 'TBC',
     scope: ['Architecture', 'Full-stack', 'Deployment'],
@@ -44,9 +44,9 @@ export const WORK: WorkItem[] = [
   },
   {
     slug: 'intelligent-systems',
-    title: 'Retrieval system for internal knowledge',
+    title: 'Internal document retrieval',
     summary:
-      'A retrieval-augmented assistant wired into an existing document estate, so staff could ask questions in natural language instead of searching folders.',
+      'Retrieval-augmented search over existing company documents.',
     sector: 'Placeholder',
     year: 'TBC',
     scope: ['RAG', 'Data pipeline', 'Interface'],
@@ -54,9 +54,9 @@ export const WORK: WorkItem[] = [
   },
   {
     slug: 'operations-tooling',
-    title: 'Operations tooling to replace spreadsheets',
+    title: 'Internal operations software',
     summary:
-      'A bespoke internal interface replacing a set of spreadsheets and manual steps, designed around how the team actually works rather than around a generic admin template.',
+      'Internal application replacing spreadsheets and manual steps for an existing workflow.',
     sector: 'Placeholder',
     year: 'TBC',
     scope: ['Internal tooling', 'GUI', 'Automation'],
@@ -64,12 +64,12 @@ export const WORK: WorkItem[] = [
   },
   {
     slug: 'rapid-mvp',
-    title: 'Concept to production MVP',
+    title: 'First version of a new product',
     summary:
-      'A new business initiative taken from concept to a deployed, production-ready MVP inside a single sprint cycle.',
+      'First deployable version of a new product, developed within a short cycle.',
     sector: 'Placeholder',
     year: 'TBC',
-    scope: ['MVP', 'Product', 'Infrastructure'],
+    scope: ['Prototype', 'Product', 'Infrastructure'],
     placeholder: true,
   },
 ];

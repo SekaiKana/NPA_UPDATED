@@ -66,10 +66,9 @@ export default function Footer() {
               className={styles.brandMark}
             />
             <span className={styles.brandName}>Neural Point Analytica</span>
-            <span className="meta">{t('footer.located')}</span>
           </div>
 
-          <nav className={styles.col} aria-label="Footer">
+          <nav className={styles.col} aria-label={t('a11y.footer')}>
             <Decode key={`nav-${pathname}`} className="label" text={t('footer.nav')} />
             <ul className={styles.list}>
               {INDEX.map((item) => (

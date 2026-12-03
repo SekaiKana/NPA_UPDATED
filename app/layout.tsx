@@ -34,25 +34,25 @@ const nunito = Nunito({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.npanalytica.com'),
-  title: 'Custom Software, AI and Data Engineering in Tokyo | Neural Point Analytica (NPA)',
+  title: 'Neural Point Analytica | Custom software development in Tokyo',
   description:
-    'A small software studio in Tokyo. We build web platforms, AI and RAG systems, data pipelines, analytics, internal tools and 3D sites, starting from what each problem actually needs.',
+    'Custom software development in Tokyo: web applications, internal systems, AI systems, data pipelines, analysis and interactive websites.',
   keywords: [
-    'custom software',
-    'software development Tokyo',
-    'AI development',
+    'custom software Tokyo',
+    'software development',
+    'AI systems',
     'RAG',
     'data pipelines',
-    'internal tools',
-    'web platforms',
-    'B2B',
+    'internal systems',
+    'web applications',
+    'interactive 3D',
   ],
   alternates: { canonical: '/' },
   icons: { icon: '/NPA-transparent.png', apple: '/NPA-transparent.png' },
   openGraph: {
-    title: 'Neural Point Analytica',
+    title: 'Neural Point Analytica | Custom software development in Tokyo',
     description:
-      "A small team of engineers in Tokyo. Whatever the software problem, we'll work out what it needs and build it.",
+      'Custom software development in Tokyo: web applications, internal systems, AI systems, data pipelines, analysis and interactive websites.',
     url: 'https://www.npanalytica.com',
     siteName: 'Neural Point Analytica',
     locale: 'en_US',

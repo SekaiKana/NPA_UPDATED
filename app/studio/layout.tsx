@@ -9,12 +9,12 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Studio | Neural Point Analytica',
   description:
-    'Neural Point Analytica is a small team of engineers in Tokyo. Who we are and how we work.',
+    'Neural Point Analytica is a software development company in Tokyo. Team and development process.',
   alternates: { canonical: '/studio' },
   openGraph: {
     title: 'Studio | Neural Point Analytica',
     description:
-      'Neural Point Analytica is a small team of engineers in Tokyo. Who we are and how we work.',
+      'Neural Point Analytica is a software development company in Tokyo. Team and development process.',
     url: '/studio',
     siteName: 'Neural Point Analytica',
     locale: 'en_US',

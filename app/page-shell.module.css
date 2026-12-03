@@ -1,55 +1,49 @@
 /* =============================================================
    SHARED SUBPAGE SHELL
-   Every route below the homepage opens the same way: a wide
-   masthead with a label, a display title and a short lead, ruled
-   off from the content beneath it.
+   Every route below the homepage opens the same way: a masthead
+   with a label, a display title and a short lead underneath,
+   then the page content.
    ============================================================= */
 
 .masthead {
-  padding-top: calc(var(--nav-h) + var(--s-7));
-  padding-bottom: var(--s-6);
+  padding-top: calc(var(--nav-h) + var(--s-6));
+  padding-bottom: var(--s-5);
 }
 
 
 .mastheadInner {
-  display: grid;
-  /* The lead's column widened along with the lead itself. At 1.5fr the right
-     column was about 560px, and type at this size in 560px becomes a tall thin
-     stack rather than a paragraph with presence. */
-  grid-template-columns: 1.15fr 1fr;
-  gap: var(--s-5);
-  align-items: end;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-width: 46rem;
 }
 
 .mastLead {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-2);
 }
 
-.title { max-width: 12ch; }
+.title { max-width: 18ch; }
+
+/* `ch` is the width of a Latin zero, about half a kanji, so a tight
+   Latin cap cuts a Japanese title mid-word. An em is a kanji wide. */
+:global(html[lang='ja']) .title { max-width: 12em; }
 
 .lead {
-  padding-bottom: 0.5rem;
+  max-width: 40rem;
 }
 
-/* The masthead lead is the second-largest thing on the page after the title,
-   and is meant to be read as a statement rather than as supporting copy. It
-   carries roughly the weight the homepage hero's own standfirst does.
-
-   Leading tightens as the size goes up: 1.58 is right for body copy and too
-   airy once the type is half as big again. The measure is capped in `ch` so it
-   stays a comfortable line length whatever the column resolves to. */
 .lead :global(.body) {
-  font-size: clamp(1.25rem, 1.75vw, 1.75rem);
-  line-height: 1.46;
-  max-width: 32ch;
+  font-size: 1.0625rem;
+  line-height: 1.62;
+  max-width: none;
   color: var(--ink-2);
   text-wrap: pretty;
 }
 
 .section { padding-block: var(--s-7); }
-.sectionTight { padding-block: var(--s-6); }
+.sectionTight { padding-block: var(--s-4) var(--s-7); }
 
 .rule {
   height: 1px;
@@ -58,6 +52,6 @@
 }
 
 @media (max-width: 880px) {
-  .mastheadInner { grid-template-columns: 1fr; align-items: start; }
   .masthead { padding-top: calc(var(--nav-h) + var(--s-5)); }
+  .mastheadInner { gap: var(--s-3); }
 }

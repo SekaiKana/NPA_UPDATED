@@ -21,8 +21,7 @@ const STRIP = Array.from({ length: TURNS * 10 + 1 }, (_, i) => String(i % 10));
  * The same move as the week counter in the reel, so the datasheet's figures
  * and the reel's read as one instrument. Each column spins through whole turns
  * of the wheel before it lands, the rightmost the most, as on a real counter;
- * a zero spins a full turn and comes back to zero rather than sitting still,
- * because "no technical limits" should not look like nothing happened.
+ * a zero spins a full turn and comes back to zero rather than sitting still.
  *
  * Every column keeps a real digit in normal flow, so the figure's width and
  * baseline are exactly what plain text would give and it still aligns with

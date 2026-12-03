@@ -94,7 +94,6 @@ export default function Navigation() {
   const markRef = useRef<HTMLAnchorElement>(null);
   const linksRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const langRef = useRef<HTMLDivElement>(null);
   const ctaRef = useRef<HTMLAnchorElement>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -251,7 +250,7 @@ export default function Navigation() {
           : [burgerRef.current]
         : m === 'compact'
           ? [ctaRef.current]
-          : [linksRef.current, langRef.current, ctaRef.current]
+          : [linksRef.current, ctaRef.current]
       ) as (HTMLElement | null)[]
       ).filter((el): el is HTMLElement => !!el);
 
@@ -389,26 +388,25 @@ export default function Navigation() {
 
   const close = () => setOpen(false);
 
-  const langToggle = (ref?: React.Ref<HTMLDivElement>) => (
-    <div ref={ref} className={styles.lang} role="group" aria-label={t('nav.language')}>
-      {(['EN', 'JP'] as const).map((code, i) => (
-        <span key={code} className={styles.langItem}>
-          {i > 0 && (
-            <span aria-hidden="true" className={styles.langSlash}>
-              /
-            </span>
-          )}
-          <button
-            type="button"
-            className={lang === code ? styles.langOn : styles.langOff}
-            onClick={() => setLang(code)}
-            aria-pressed={lang === code}
-          >
-            {code}
-          </button>
-        </span>
-      ))}
-    </div>
+  const nextLang = lang === 'EN' ? 'JP' : 'EN';
+
+  const langToggle = (
+    <button
+      type="button"
+      className={styles.langToggle}
+      onClick={() => setLang(nextLang)}
+      aria-label={`${t('nav.language')}: ${nextLang}`}
+    >
+      <span className={lang === 'EN' ? styles.langOn : styles.langOff} aria-hidden="true">
+        EN
+      </span>
+      <span className={styles.langSep} aria-hidden="true">
+        /
+      </span>
+      <span className={lang === 'JP' ? styles.langOn : styles.langOff} aria-hidden="true">
+        JP
+      </span>
+    </button>
   );
 
   return (
@@ -420,6 +418,8 @@ export default function Navigation() {
         aria-hidden="true"
       />
       <header className={`${styles.header} ${onDark ? styles.onDark : ''}`}>
+        <div className={styles.langSlot}>{langToggle}</div>
+
         <div
           ref={pillRef}
           className={styles.pill}
@@ -461,8 +461,6 @@ export default function Navigation() {
                 </TransitionLink>
               ))}
             </div>
-
-            {langToggle(langRef)}
 
             <TransitionLink
               ref={ctaRef}
@@ -507,7 +505,7 @@ export default function Navigation() {
             </ul>
 
             <div className={styles.mRow} data-item>
-              {langToggle()}
+              {langToggle}
               <TransitionLink href="/contact" className={styles.mCta} onClickCapture={close}>
                 {t('nav.cta')}
               </TransitionLink>
@@ -515,7 +513,6 @@ export default function Navigation() {
 
             <div className={styles.mFoot} data-item>
               <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-              <span>{t('footer.located')}</span>
             </div>
           </div>
         </div>

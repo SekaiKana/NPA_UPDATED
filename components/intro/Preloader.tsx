@@ -11,6 +11,7 @@ import { gsap, EASE, EASE_IO } from '@/lib/motion/gsap';
 import { setCovered } from '@/lib/motion/curtain';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useLenis } from '@/components/motion/SmoothScroll';
+import { useLang } from '@/components/LangContext';
 import styles from './Preloader.module.css';
 
 const SESSION_KEY = 'npa:intro-seen';
@@ -49,6 +50,7 @@ const MAX_MS = 5200;
  * Under reduced motion it never renders at all.
  */
 export default function Preloader() {
+  const { t } = useLang();
   const reduced = usePrefersReducedMotion();
   const lenis = useLenis();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -184,8 +186,7 @@ export default function Preloader() {
       ref={rootRef}
       className={styles.root}
       role="progressbar"
-      aria-label="Loading"
-      aria-busy="true"
+      aria-label={t('intro.loading')}
       onClick={finish}
     >
       <div className={styles.grid} aria-hidden="true">
@@ -203,7 +204,7 @@ export default function Preloader() {
         <span className={styles.counter}>
           <span ref={counterRef}>000</span>
         </span>
-        <span className={styles.skip}>Click or scroll to skip</span>
+        <span className={styles.skip}>{t('intro.skip')}</span>
       </div>
     </div>
   );
