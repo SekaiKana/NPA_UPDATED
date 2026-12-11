@@ -302,33 +302,62 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-  margin: 14px 10px 0;
+  /* The row is the last thing in the card, so the card's lower margin is
+     this row's. */
+  margin: 14px 10px 10px;
   padding-top: 14px;
   border-top: 1px solid var(--rule);
 }
 
+/* In the menu the language control is a switch with two seats, and the
+   language in use sits in the filled one, the fill the button beside it
+   has. As two small words on the bare card it was easy to miss (the owner's
+   note, Dec 2026). It is the same button and still one press, which goes to
+   the other language. The island's own toggle on a wide screen is untouched. */
 .mRow .langToggle {
+  position: relative;
   height: 40px;
+  gap: 0;
+  padding: 3px;
   box-shadow: none;
   background: transparent;
-  border-color: transparent;
-  padding-inline: 10px;
-  margin-left: -10px;
+  /* The card behind it is already frosted. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
 }
 
-.mFoot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.4rem var(--s-2);
-  margin: 14px 10px 10px;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-3);
+/* The switch is the height of the button beside it, 40px. A thumb gets 44:
+   the press reaches 2px past the edge all round, and nothing moves for it. */
+.mRow .langToggle::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 
-.mFoot a:hover { color: var(--ink); }
+.mRow .langOn,
+.mRow .langOff {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-width: 2.75rem;
+  padding-inline: 0.6rem;
+  border-radius: 999px;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.mRow .langOn {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.mRow .langOff { color: var(--ink-2); }
+
+/* Two seats need no stroke between them. */
+.mRow .langSep { display: none; }
 
 /* Dims the page behind the open menu; a tap on it closes the menu. */
 .scrim {

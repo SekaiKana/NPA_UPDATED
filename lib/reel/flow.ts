@@ -1,6 +1,27 @@
 import { clamp, lerp, rng, smoothstep } from './math';
 
 /**
+ * The pace the jam runs at, as a multiple of the flow's speed.
+ *
+ * Half. At full pace everyone still on their way had joined the queue within
+ * ten seconds of the reel coming near, and the first shot stood still while
+ * its caption was being read. The same crowd arriving at half the speed lasts
+ * twice as long, and the release has further to accelerate from.
+ */
+export const JAM_PACE = 0.5;
+
+/**
+ * How heavy the throughput's needle is: the time it averages over, seconds.
+ *
+ * A released queue discharges faster than work arrives behind it, so a light
+ * needle shot up to a peak as the jam cleared and then fell to barely a third
+ * of it once the pack had gone by, which in the corner of the release shot
+ * read as the proof getting worse. Averaged over a couple of seconds the same
+ * flow climbs to its level and stays near it.
+ */
+const NEEDLE = 2.5;
+
+/**
  * The bottleneck, as a crowd simulation rather than an illustration of one.
  *
  * Points enter a channel on the left and want to travel right at a set speed.
@@ -51,6 +72,12 @@ export class FlowSim {
   htClosed = 0;
   /** Body spacing, px. */
   sp = 7;
+  /** Radius the walnut point is drawn at, px. Unlike the others it is given room for it. */
+  heroR = 5;
+  /** How close any other body may come to the walnut point, centre to centre. */
+  heroSp = 8;
+  /** How far before the throat the walnut point waits while it is held. */
+  heroBack = 16;
   top = 0;
   bottom = 0;
   /** Base travel speed, px/s. */
@@ -77,6 +104,8 @@ export class FlowSim {
 
   private emitAcc = 0;
   private time = 0;
+  /** Seconds simulated since the bodies were last placed. */
+  private age = 0;
   private readonly random: () => number;
 
   /* ---- Neighbour grid ---- */
@@ -102,29 +131,77 @@ export class FlowSim {
     this.next = new Int32Array(n);
     this.random = rng(seed);
     for (let i = 0; i < n; i += 1) {
-      this.r[i] = 0.8 + this.random() * 0.7;
+      this.r[i] = 0.65 + this.random() * 0.55;
       this.pace[i] = 0.72 + this.random() * 0.6;
     }
+    // The walnut point keeps the flow's own pace: it is the one body the eye is asked to follow.
+    this.pace[0] = 1;
   }
 
-  /** Fits the channel to the frame. `band` is the vertical space it may use. */
-  layout(W: number, H: number, band: { top: number; bottom: number }, portrait: boolean) {
+  /**
+   * Fits the channel to the frame. `band` is the vertical space it may use,
+   * and `heroR` the radius the walnut point will be drawn at.
+   */
+  layout(
+    W: number,
+    H: number,
+    band: { top: number; bottom: number },
+    portrait: boolean,
+    heroR: number
+  ) {
+    /* A change of band alone moves the walls but is no reason to start the
+       queue again: the caption under the art has been set in another
+       language, or its webfont has landed. Every body keeps its place across
+       the channel, as a share of the channel's width where it stands. `gap`
+       is free between steps and holds that share. */
+    const carry = this.hw > 0 && W === this.W && H === this.H;
+    if (carry) {
+      for (let i = 0; i < this.n; i += 1) {
+        if (!this.active[i]) continue;
+        this.gap[i] = (this.y[i] - this.yc) / Math.max(1, this.halfWidth(this.x[i]));
+      }
+    }
+
     this.W = W;
     this.H = H;
     this.top = band.top;
     this.bottom = band.bottom;
     this.yc = (band.top + band.bottom) / 2;
-    this.sp = clamp(Math.sqrt((W * H) / this.n) * 0.22, 3.2, 7.5);
-    this.hw = Math.min((band.bottom - band.top) * 0.34, portrait ? W * 0.3 : W * 0.11);
-    this.xt = W * (portrait ? 0.6 : 0.6);
+    /* Spacing follows the density of the population. The factor is what
+       keeps a packed queue a field of separate points: much tighter and the
+       jam prints as a solid wedge. */
+    this.sp = clamp(Math.sqrt((W * H) / this.n) * 0.29, 3.2, 7.5);
+    const bandH = band.bottom - band.top;
+    this.hw = portrait ? Math.min(bandH * 0.38, W * 0.3) : Math.min(bandH * 0.46, W * 0.19);
+    /* On a wide frame the throat stands right of the middle and opens out
+       quickly, so the all but empty outlet is a quarter of the picture and
+       not a third of it. */
+    this.xt = W * (portrait ? 0.6 : 0.66);
     this.lin = W * (portrait ? 0.34 : 0.28);
-    this.lout = W * 0.08;
-    this.htClosed = this.sp * 1.3;
+    this.lout = W * (portrait ? 0.08 : 0.06);
+    /* The walnut point is several times the size of the bodies round it and
+       is drawn with a ring, so it keeps them off by the ring's radius and a
+       little more: nothing stands inside the ring. The shut throat is as
+       wide as that and one file of bodies either side, so the trickle that
+       gets through passes it rather than being plugged by it. It waits just
+       short of the throat, with its ring up against the dimension line. */
+    this.heroR = heroR;
+    this.heroSp = Math.max(this.sp, heroR * 2.6);
+    this.heroBack = heroR * 3.3;
+    this.htClosed = Math.max(this.sp * 1.3, this.heroSp + this.sp * 0.75);
     this.v0 = W * (portrait ? 0.14 : 0.075);
 
     this.gw = Math.ceil((W + 80) / this.sp) + 2;
     this.gh = Math.ceil((H + 80) / this.sp) + 2;
     this.head = new Int32Array(this.gw * this.gh);
+
+    if (carry) {
+      for (let i = 0; i < this.n; i += 1) {
+        if (!this.active[i]) continue;
+        this.y[i] = this.yc + this.gap[i] * this.halfWidth(this.x[i]);
+        this.oy[i] = this.y[i];
+      }
+    }
   }
 
   /** 1 inside the narrow part of the funnel, easing to 0 in the open channel. */
@@ -159,7 +236,11 @@ export class FlowSim {
     const i = this.free[this.freeCount];
     const h = this.halfWidth(0) - this.sp;
     this.x[i] = -this.sp * (1 + this.random() * 3);
-    this.y[i] = this.yc + (this.random() * 2 - 1) * h;
+    /* The walnut point comes back in on the centre line, where it can be
+       found. The draw is made either way, so the others enter where they
+       always did. */
+    const across = this.random() * 2 - 1;
+    this.y[i] = this.yc + (i === 0 ? 0 : across * h);
     this.vx[i] = this.v0 * this.speedMul * (0.85 + this.random() * 0.3);
     this.vy[i] = 0;
     this.active[i] = 1;
@@ -176,6 +257,8 @@ export class FlowSim {
     for (let i = n - 1; i >= 0; i -= 1) this.release(i);
     this.emitAcc = 0;
     this.throughput = 0;
+    this.crossings = 0;
+    this.age = 0;
     this.queue = 0;
 
     /* The free list was filled from the top index down, so popping it hands
@@ -199,7 +282,8 @@ export class FlowSim {
       this.widen = this.widenTarget;
       this.speedMul = this.speedTarget;
       this.openV = 0;
-      const count = Math.floor(n * 0.55);
+      // Most of the population: the picture after the release is a full stream.
+      const count = Math.floor(n * 0.8);
       for (let k = 0; k < count; k += 1) {
         const x = this.random() * this.W;
         const h = this.halfWidth(x) - sp * 0.6;
@@ -208,16 +292,19 @@ export class FlowSim {
     } else {
       this.openTarget = this.open = 0;
       this.widenTarget = this.widen = 0;
-      this.speedTarget = this.speedMul = 1;
+      this.speedTarget = this.speedMul = JAM_PACE;
       this.openV = 0;
 
       // The walnut point, first in line.
-      take(this.xt - sp * 1.8, this.yc, 0);
+      const heroX = this.xt - this.heroBack;
+      take(heroX, this.yc, 0);
 
-      // The queue: a hex packing poured into the funnel from the throat back.
+      // The queue: a hex packing poured into the funnel from the throat back,
+      // leaving the walnut point its room.
       const hx = sp * 0.97;
       const hy = sp * 0.86;
       const queued = Math.floor(n * 0.58);
+      const clear = (this.heroSp + sp * 0.2) ** 2;
       let placed = 0;
       let col = 0;
       let backOfQueue = this.xt;
@@ -225,6 +312,7 @@ export class FlowSim {
         const h = this.halfWidth(x) - sp * 0.55;
         const offset = col % 2 ? hy / 2 : 0;
         for (let y = this.yc - h + offset; y <= this.yc + h && placed < queued; y += hy) {
+          if ((x - heroX) ** 2 + (y - this.yc) ** 2 < clear) continue;
           take(x + (this.random() - 0.5) * sp * 0.2, y, 0);
           placed += 1;
         }
@@ -236,7 +324,7 @@ export class FlowSim {
       for (let k = 0; k < arriving; k += 1) {
         const x = this.random() * Math.max(0, backOfQueue - sp * 4);
         const h = this.halfWidth(x) - sp;
-        take(x, this.yc + (this.random() * 2 - 1) * h, this.v0);
+        take(x, this.yc + (this.random() * 2 - 1) * h, this.v0 * JAM_PACE);
       }
 
       // The trickle that gets through.
@@ -289,10 +377,16 @@ export class FlowSim {
 
     for (let k = 0; k < subs; k += 1) this.substep(h, v);
 
-    /* Readouts, smoothed the way an instrument's needle would be. */
+    /* Readouts, smoothed the way an instrument's needle would be. For the
+       first moments after the bodies are placed the needle has no history to
+       smooth over, so it shows the plain mean of what has crossed so far; it
+       used to climb from zero, and read nought beside a trickle anyone could
+       see getting through. */
     const instant = this.crossings / dt;
     this.crossings = 0;
-    this.throughput += (instant - this.throughput) * (1 - Math.exp(-dt / 1.1));
+    this.age += dt;
+    const weight = Math.max(1 - Math.exp(-dt / NEEDLE), dt / this.age);
+    this.throughput += (instant - this.throughput) * weight;
 
     let q = 0;
     const qFrom = this.xt - this.lin - this.sp * 6;
@@ -356,6 +450,13 @@ export class FlowSim {
           }
         }
       }
+      /* The walnut point takes up more of the lane than its cell says. */
+      if (i !== 0 && active[0]) {
+        const dx = x[0] - x[i];
+        if (dx > 0 && Math.abs(y[0] - y[i]) < this.heroSp - sp * 0.15) {
+          nearest = Math.min(nearest, dx - (this.heroSp - sp));
+        }
+      }
       gap[i] = nearest;
     }
 
@@ -383,9 +484,11 @@ export class FlowSim {
 
       /* Congestion. Inside the narrow part a body cannot keep its speed, which
          is what a throat does to throughput long before it physically blocks
-         anything. It lifts as the throat opens. */
+         anything. It lifts as the throat opens. Set so that at the jam's
+         pace a body crosses the throat itself about as fast as it always
+         has: the arrivals were slowed, not the trickle that gets through. */
       const th = this.throatness(x[i]);
-      const vmax = v * this.pace[i] * (1 - 0.74 * th * th * (1 - open01));
+      const vmax = v * this.pace[i] * (1 - 0.48 * th * th * (1 - open01));
       if (vx[i] > vmax) vx[i] = vmax;
 
       ox[i] = x[i];
@@ -397,8 +500,45 @@ export class FlowSim {
     /* ---- Spacing: push apart any pair closer than `sp` ---- */
     this.bin();
 
+    /* The walnut point first. It keeps its neighbours further off than they
+       keep each other, so it looks further for them, and it gives way less
+       than they do: one large body shoved about by a queue of small ones is
+       the only thing in the channel that would be seen to jitter. */
+    if (active[0]) {
+      const hs = this.heroSp;
+      const hs2 = hs * hs;
+      const span = Math.ceil(hs * inv);
+      const cx = Math.min(gw - 1, Math.max(0, Math.floor((x[0] + 40) * inv)));
+      const cy = Math.min(gh - 1, Math.max(0, Math.floor((y[0] + 40) * inv)));
+      for (let oyc = -span; oyc <= span; oyc += 1) {
+        const yy = cy + oyc;
+        if (yy < 0 || yy >= gh) continue;
+        for (let oxc = -span; oxc <= span; oxc += 1) {
+          const xx = cx + oxc;
+          if (xx < 0 || xx >= gw) continue;
+          let j = head[xx + yy * gw];
+          while (j !== -1) {
+            if (j !== 0) {
+              const dx = x[j] - x[0];
+              const dy = y[j] - y[0];
+              const d2 = dx * dx + dy * dy;
+              if (d2 < hs2 && d2 > 1e-6) {
+                const d = Math.sqrt(d2);
+                const corr = (hs - d) / d;
+                x[0] -= dx * corr * 0.15;
+                y[0] -= dy * corr * 0.15;
+                x[j] += dx * corr * 0.85;
+                y[j] += dy * corr * 0.85;
+              }
+            }
+            j = next[j];
+          }
+        }
+      }
+    }
+
     const sp2 = sp * sp;
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 1; i < n; i += 1) {
       if (!active[i]) continue;
       const cx = Math.min(gw - 1, Math.max(0, Math.floor((x[i] + 40) * inv)));
       const cy = Math.min(gh - 1, Math.max(0, Math.floor((y[i] + 40) * inv)));
@@ -447,11 +587,22 @@ export class FlowSim {
         }
       }
 
-      const hh = this.halfWidth(x[i]) - sp * 0.5;
+      /* The walnut point is kept inside the walls by its drawn size, and
+         while it is held it stands in the middle of the channel. */
+      const hh = Math.max(0, this.halfWidth(x[i]) - (i === 0 ? this.heroR + 1.5 : sp * 0.5));
       if (y[i] > this.yc + hh) y[i] = this.yc + hh;
       else if (y[i] < this.yc - hh) y[i] = this.yc - hh;
 
-      if (i === 0 && heroHold && x[0] > this.xt - sp * 1.6) x[0] = this.xt - sp * 1.6;
+      if (i === 0 && heroHold) {
+        const hold = this.xt - this.heroBack;
+        /* Held only while it is still behind the line. Once the throat has
+           let it through it is never fetched back: the throat's spring rings
+           as it opens, and a visitor may scrub back a little, and either
+           used to put it on the line again from wherever it had got to, with
+           the speed of that jump. */
+        if (x[0] > hold && ox[0] <= hold + 0.5) x[0] = hold;
+        if (x[0] > hold - sp * 3) y[0] += (this.yc - y[0]) * 0.3;
+      }
 
       // Velocity is whatever actually happened, which is what damps the queue.
       vx[i] = (x[i] - ox[i]) / dt;

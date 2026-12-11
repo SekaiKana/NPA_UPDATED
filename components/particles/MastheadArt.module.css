@@ -1,0 +1,67 @@
+/* =============================================================
+   THE MASTHEAD'S DRAWING
+   The slot a subpage masthead gives the particle body. One
+   geometry for every route that uses it, so the drawing stands
+   in the same place on each and only the drawing differs.
+
+   On a wide screen it is laid over the right of the masthead,
+   from under the navigation to the masthead's foot, and takes no
+   room. The masthead's column of type ends before it begins.
+   ============================================================= */
+
+.art {
+  position: absolute;
+  inset: auto;
+  right: var(--gutter);
+  top: var(--nav-h);
+  bottom: 0;
+  width: 44%;
+}
+
+/* Below 1000px there is no right half to give it, and the body is never
+   drawn behind running text. It becomes a block of its own above the label.
+
+   The masthead keeps a deep band of air between the navigation and its
+   label. The block stands in that air and does not add to it: it pulls
+   itself up to a step under the navigation (`--masthead-air` is the shell's
+   own name for the band), and is its own air from there, as the drawing is
+   in the phone hero. Because the pull is the block's own margin, a page
+   where no body will be drawn loses the block and has the air back, with
+   nothing to undo. */
+@media (max-width: 999px) {
+  .art {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: min(34svh, 56vw);
+    margin-top: calc(var(--s-2) - var(--masthead-air, 0px));
+    margin-bottom: var(--s-3);
+  }
+
+  /* A route that opens on something else at this width asks for no block. */
+  .noBlock { display: none; }
+}
+
+/* On a phone there is no block: the masthead opens on its label, and the
+   air the block stood in is the masthead's own again. The owner's call on
+   seeing the drawings there. `PHONE_MASTHEAD_ART` in lib/site/flags.ts
+   brings the block back, a quarter of the screen high; the attribute is
+   written only while the body is allowed on phones at all, since without
+   it no slot registers at this width and a block would be an empty one. */
+@media (max-width: 720px) {
+  .art { display: none; }
+
+  :global(html[data-phone-masthead]) .art {
+    display: block;
+    height: 24svh;
+  }
+
+  :global(html[data-phone-masthead]) .noBlock { display: none; }
+}
+
+/* A phone on its side is wider than that and no more than 500px high. The
+   block there was the size of a thumbnail and pushed the title off the
+   first screen. */
+@media (pointer: coarse) and (max-height: 500px) {
+  :global(html:not([data-phone-masthead])) .art { display: none; }
+}

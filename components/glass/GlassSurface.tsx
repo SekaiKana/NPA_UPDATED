@@ -6,6 +6,12 @@ import { useGlassPanel, type GlassPanelOptions } from './useGlassPanel';
 type GlassSurfaceProps = GlassPanelOptions &
   Omit<HTMLAttributes<HTMLDivElement>, 'style'> & {
     children: ReactNode;
+    /**
+     * Always blur what is behind the panel with `backdrop-filter`, and never
+     * hand it to the WebGL glass layer. For a plate that the spray's balls or
+     * the particle body pass behind: see `useGlassPanel`.
+     */
+    frost?: boolean;
   };
 
 /**
@@ -18,10 +24,11 @@ export default function GlassSurface({
   shape,
   radius,
   tint,
+  frost,
   className = '',
   ...rest
 }: GlassSurfaceProps) {
-  const glass = useGlassPanel<HTMLDivElement>({ shape, radius, tint });
+  const glass = useGlassPanel<HTMLDivElement>({ shape, radius, tint, frost });
 
   return (
     <div {...glass} className={`glass-card ${className}`} {...rest}>

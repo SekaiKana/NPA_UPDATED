@@ -2,10 +2,15 @@
  * Canvas drawing helpers shared by every shot.
  *
  * The reel draws its annotations the way the rest of the site sets its
- * labels: the sans, bold, uppercase, tracked wide. Canvas has no dependable
- * `letterSpacing` across the browsers this site supports, so tracking is done
- * by hand, one glyph at a time, with the advance widths cached per font.
+ * labels: the sans, semibold, sentence case, close to its natural tracking,
+ * with any figure beside a label in the display face. Canvas has no
+ * dependable `letterSpacing` across the browsers this site supports, so
+ * tracking is done by hand, one glyph at a time, with the advance widths
+ * cached per font.
  */
+
+/** Tracking of the canvas labels, px: close to the face's own, as the DOM labels are. */
+export const TRACK = 0.2;
 
 const widthCache = new Map<string, number>();
 
@@ -46,6 +51,58 @@ export function label(
   for (let i = 0; i < shown; i += 1) {
     g.fillText(chars[i], cx, y);
     cx += glyphWidth(g, chars[i]) + tracking;
+  }
+  return total;
+}
+
+const DIGITS = '0123456789';
+
+/** The widest digit in the current font: the cell every figure is set in. */
+function figureCell(g: CanvasRenderingContext2D): number {
+  const key = `${g.font}|cell`;
+  let w = widthCache.get(key);
+  if (w === undefined) {
+    w = 0;
+    for (const ch of DIGITS) w = Math.max(w, g.measureText(ch).width);
+    widthCache.set(key, w);
+  }
+  return w;
+}
+
+/** Width of a readout set by `figures`. */
+export function figuresWidth(g: CanvasRenderingContext2D, text: string): number {
+  const cell = figureCell(g);
+  let w = 0;
+  for (const ch of text) w += DIGITS.includes(ch) ? cell : glyphWidth(g, ch);
+  return w;
+}
+
+/**
+ * Draws a readout with every digit centred in a cell of one width.
+ *
+ * That is tabular setting done by hand. The canvas has no control over a
+ * font's figure style, and a live count whose digits each keep their own
+ * advance shuffles sideways every time a 1 becomes an 8. Anything that is not
+ * a digit, a unit for instance, keeps its natural advance. Returns the width.
+ */
+export function figures(
+  g: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  align: 'left' | 'right' = 'left'
+): number {
+  const cell = figureCell(g);
+  const total = figuresWidth(g, text);
+  let cx = align === 'left' ? x : x - total;
+  for (const ch of text) {
+    if (DIGITS.includes(ch)) {
+      g.fillText(ch, cx + (cell - glyphWidth(g, ch)) / 2, y);
+      cx += cell;
+    } else {
+      g.fillText(ch, cx, y);
+      cx += glyphWidth(g, ch);
+    }
   }
   return total;
 }

@@ -66,13 +66,15 @@
   margin-top: -1.5px;
 }
 
-/* Over a work item the ring fills, ready to carry a "VIEW" label. */
+/* Over a row that goes somewhere the ring opens further and takes a wash of
+   the accent. It used to fill solid, and hid the words it was pointing at;
+   the wash is thin enough to read the row through. */
 .ring[data-state='view'] {
-  width: 84px;
-  height: 84px;
-  margin-left: -42px;
-  margin-top: -42px;
-  background: var(--accent);
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  margin-top: -32px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-color: var(--accent);
 }
 
@@ -81,6 +83,17 @@
   height: 0;
   margin-left: 0;
   margin-top: 0;
+}
+
+/* Over the particle body the ring opens and thins. The drawing parting under
+   the pointer is the response, and the cursor only has to keep out of its
+   way. The dot stays as it is, to stir with. */
+.ring[data-state='stir'] {
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  margin-top: -29px;
+  border-color: var(--rule);
 }
 
 /* ---- On ink ----
@@ -100,8 +113,12 @@
 }
 
 .ring[data-ground='dark'][data-state='view'] {
-  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--accent-tint) 14%, transparent);
   border-color: var(--accent-tint);
+}
+
+.ring[data-ground='dark'][data-state='stir'] {
+  border-color: rgba(240, 239, 236, 0.24);
 }
 
 @media (prefers-reduced-motion: reduce) {

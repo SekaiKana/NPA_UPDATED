@@ -6,25 +6,34 @@ import DisplayReveal from '@/components/motion/DisplayReveal';
 import Decode from '@/components/motion/Decode';
 import styles from './SectionHead.module.css';
 
+/* The two sizes a section heading comes in, as classes of the display scale
+   in globals.css. */
+const SIZE = { head: 'd-head', md: 'd-md' } as const;
+
 /**
  * The label-plus-display pairing that opens every section.
  *
- * Keeping it in one component is what holds the 12:1 size relationship between
- * the small sans label and the serif heading consistent across
- * every page; that ratio is the core of the editorial system and is easy to
- * erode by hand.
+ * Kept in one component so that the step from the small sans label to the
+ * serif heading is the same on every page. Set by hand, section by section,
+ * it drifts, and that step is most of what makes the pages read as one
+ * system.
  */
 export default function SectionHead({
   label,
   title,
   aside,
-  size = 'd-md',
+  size = 'head',
   titleClassName = '',
 }: {
   label: string;
   title: ReactNode;
   aside?: ReactNode;
-  size?: 'd-lg' | 'd-md';
+  /**
+   * `head` is the section heading of the display scale. `md` is the step
+   * below it, for a head that stands over type larger than itself, where the
+   * full size would compete with what it introduces.
+   */
+  size?: keyof typeof SIZE;
   /** Extra class for the heading, for a section that needs to set it differently. */
   titleClassName?: string;
 }) {
@@ -34,7 +43,12 @@ export default function SectionHead({
         <Reveal>
           <Decode className="label" text={label} />
         </Reveal>
-        <DisplayReveal as="h2" className={`display ${size} ${styles.title} ${titleClassName}`}>
+        <DisplayReveal
+          as="h2"
+          className={`display ${SIZE[size]} ${styles.title} ${
+            size === 'md' ? styles.md : ''
+          } ${titleClassName}`}
+        >
           {title}
         </DisplayReveal>
       </div>

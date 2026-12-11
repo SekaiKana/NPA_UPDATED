@@ -7,6 +7,7 @@ import DisplayReveal from '@/components/motion/DisplayReveal';
 import Decode from '@/components/motion/Decode';
 import Drift from '@/components/motion/Drift';
 import Magnetic from '@/components/motion/Magnetic';
+import MastheadArt from '@/components/particles/MastheadArt';
 import IndexRow from '@/components/ui/IndexRow';
 import shell from './page-shell.module.css';
 import styles from './status.module.css';
@@ -17,6 +18,9 @@ import styles from './status.module.css';
  * Built out of the same masthead and index row as every other route rather
  * than as a bare apology, so a wrong URL lands somewhere that still looks like
  * the site and offers the whole index as the way out.
+ *
+ * Its drawing is the company's mark without the point the mark is drawn
+ * round: the thing looked for is not there.
  */
 
 const INDEX = [
@@ -30,16 +34,20 @@ export default function NotFound() {
 
   return (
     <>
-      <header className={`shell ${shell.masthead}`}>
-        <div className={shell.mastheadInner}>
-          <Drift className={shell.mastLead} depth={0.12} fade={0.4}>
+      <header className={`shell ${shell.masthead} ${styles.masthead}`}>
+        <MastheadArt id="status-404" shape="hollow" />
+        {/* The whole column falls behind as one. With only the label and the
+            title drifting, the title sank onto the lead under it while both
+            were still on the screen. */}
+        <Drift className={shell.mastheadInner} depth={0.12} fade={0.4}>
+          <div className={shell.mastLead}>
             <Reveal>
               <Decode className="label label-accent" text={t('nf.label')} />
             </Reveal>
             <DisplayReveal as="h1" className={`display d-lg ${shell.title}`}>
               {t('nf.title')}
             </DisplayReveal>
-          </Drift>
+          </div>
           <Reveal delay={0.12} className={shell.lead}>
             <p className="body">{t('nf.desc')}</p>
             <Magnetic>
@@ -49,7 +57,7 @@ export default function NotFound() {
               </TransitionLink>
             </Magnetic>
           </Reveal>
-        </div>
+        </Drift>
       </header>
 
       <section className={`shell ${shell.sectionTight}`}>

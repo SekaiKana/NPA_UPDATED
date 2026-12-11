@@ -22,14 +22,35 @@
 /* 16ch is roughly eight kanji and was cutting Japanese section titles mid-phrase. */
 :global(html[lang='ja']) .title { max-width: 12em; }
 
+/* The smaller head in Japanese. The full-size head has its twin with the
+   display scale in globals.css; this is the same rule for the step below it:
+   0.85 of the Latin size, because Mincho reads a step larger at the same
+   number, and a leading of 1.2, because the heading rises inside a reveal
+   mask that would shave the tops of the glyphs at the Latin leading. */
+:global(html[lang='ja']) .md {
+  font-size: clamp(1.7rem, 3.57vw, 2.975rem);
+  line-height: 1.2;
+}
+
+/* Whatever stands beside the heading ends on the shell's right edge, the
+   edge the rows underneath end on. It used to start at the left of a column
+   of its own, which put it at 60% of the width, in line with nothing. */
 .aside {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  align-items: flex-start;
+  justify-self: end;
+  align-items: flex-end;
   padding-bottom: 0.4rem;
 }
 
 @media (max-width: 880px) {
   .head { grid-template-columns: 1fr; align-items: start; }
+
+  /* Stacked under the heading there is no right edge to keep: the rows put
+     their own arrow on the left at this width, and so does this. */
+  .aside {
+    justify-self: start;
+    align-items: flex-start;
+  }
 }

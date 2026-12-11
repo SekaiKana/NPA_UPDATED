@@ -1,12 +1,13 @@
 'use client';
 
-/* The timeline writes the band's clip-path and the lips' transforms directly. */
+/* The timeline writes the band's clip-path, its plate's and the lips' transforms directly. */
 
 'use no memo';
 
 import { useRef } from 'react';
 import { gsap, EASE_IO } from '@/lib/motion/gsap';
 import { isCovered } from '@/lib/motion/curtain';
+import { getGroundPlate, setGroundDrop } from '@/lib/webgl/particles/grounds';
 import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import styles from './ShutterEdge.module.css';
@@ -46,6 +47,28 @@ const TRIGGER = 0.86;
  * is clipped rather than covered: whatever shows through the steps is the page
  * itself, never a painted imitation of it, so it cannot disagree with the
  * gradient and grain of the ground behind.
+ *
+ * Others follow the shutter, and each learns of a move in the tick that makes
+ * it:
+ *
+ * The band's ink plate. Where the canvas runs, an ink band is see-through and
+ * its ink is a plate under the canvas (`GroundPlates`). Clipping the band
+ * alone would then clip nothing anyone can see, so the plate is given the
+ * same clip-path, string for string.
+ *
+ * The particle body, through `setGroundDrop`. It draws light grains over ink
+ * and ink grains over the page, and has to know that the part of the band
+ * still open above the steps is page. It is given the largest drop among the
+ * columns, so a grain is never drawn light where a column has yet to rise.
+ *
+ * The field's wash, which keeps off the ink column by column and reads the
+ * steps straight out of the band's clip-path.
+ *
+ * Whoever waits for the band to be whole, through `data-shutter` on the band:
+ * `armed` while it waits, `rising` while it plays, `done` once it is level.
+ * The body's drawing in a band (the mark in the footer) stays away until
+ * `done`, so it forms on a finished band and is never cut by a rising edge.
+ * Under reduced motion none of this is written: the band is simply there.
  */
 export default function ShutterEdge() {
   const ref = useRef<HTMLDivElement>(null);
@@ -74,18 +97,32 @@ export default function ShutterEdge() {
       Math.round(Math.max(0, Math.min(window.innerHeight * DEPTH, DEPTH_MAX, room())));
 
     const draw = () => {
+      /* Looked up each time: the plate is placed some time after the band
+         mounts, and is taken away and put back when the band has no size. */
+      const plate = getGroundPlate(band);
       if (cols.every((c) => c.v <= 0)) {
         band.style.clipPath = '';
+        if (plate) plate.style.clipPath = '';
+        setGroundDrop(band, 0);
         return;
       }
       const points: string[] = [];
+      let lowest = 0;
       cols.forEach((c, i) => {
         const drop = depth * c.v;
+        if (drop > lowest) lowest = drop;
         points.push(`${(i * 100) / COLUMNS}% ${drop}px`, `${((i + 1) * 100) / COLUMNS}% ${drop}px`);
         lips[i].style.transform = `translate3d(0, ${drop}px, 0)`;
       });
       points.push('100% 100%', '0% 100%');
-      band.style.clipPath = `polygon(${points.join(', ')})`;
+      /* The shape of this string is relied on: the field's wash reads the
+         steps back out of the band's clip (`readGroundShapes` in grounds.ts),
+         two corners to a column, each a percentage and a drop in px. */
+      const clip = `polygon(${points.join(', ')})`;
+      band.style.clipPath = clip;
+      // The plate has the band's box, so the same polygon cuts the same steps.
+      if (plate) plate.style.clipPath = clip;
+      setGroundDrop(band, lowest);
     };
 
     /* Waiting: every column down, the walnut edges showing. */
@@ -93,6 +130,7 @@ export default function ShutterEdge() {
       tl?.kill();
       tl = null;
       armed = true;
+      band.dataset.shutter = 'armed';
       depth = measure();
       cols.forEach((c) => {
         c.v = 1;
@@ -103,12 +141,16 @@ export default function ShutterEdge() {
 
     const play = () => {
       armed = false;
+      band.dataset.shutter = 'rising';
       tl = gsap
         .timeline()
         .to(cols, { v: 0, duration: TRAVEL, ease: EASE_IO, stagger: STAGGER, onUpdate: draw })
         // The edges belong to the moving shutter, not to the band at rest.
         .to(edge, { opacity: 0, duration: 0.45, ease: 'power2.out' }, '-=0.12')
-        .call(draw);
+        .call(() => {
+          draw();
+          band.dataset.shutter = 'done';
+        });
     };
 
     const tick = () => {
@@ -158,6 +200,10 @@ export default function ShutterEdge() {
       if (running) gsap.ticker.remove(tick);
       tl?.kill();
       band.style.clipPath = '';
+      const plate = getGroundPlate(band);
+      if (plate) plate.style.clipPath = '';
+      setGroundDrop(band, 0);
+      delete band.dataset.shutter;
       edge.style.opacity = '';
     };
   }, [reduced]);

@@ -42,6 +42,25 @@ interface Slot {
 
 const scratch = { x: 0, y: 0 };
 
+/** The finest dot pitch the interface is set at, px. */
+const PITCH_MIN = 3.6;
+/** How much of its share of the panel a bar may fill; the rest is the gap to the next. */
+const BAR_FILL = 0.7;
+/**
+ * A row of skeleton text is set a little wider than the dot pitch, with
+ * larger points: at the pitch of the fills a row closed up into a rule, and
+ * the interface is drawn in points, not lines.
+ */
+const ROW_PITCH = 1.22;
+const ROW_R = 1.15;
+/**
+ * The share of the population that may settle round the window as dust. The
+ * interface cannot always use every point, least of all on a short frame,
+ * where the window is small; what it has no place for beyond this is not
+ * shown at all.
+ */
+const DUST = 0.06;
+
 /**
  * Shot 3: then build it, exactly.
  *
@@ -60,6 +79,13 @@ export class InterfaceFormation implements Formation {
   readonly kind = 'shape' as const;
   readonly stiffness = 150;
   readonly damping = 0.7;
+  /* The cursor does not part this shot, for the reason it does not part the
+     timeline: these points are rows, bars and a chart, and bowed out of line
+     they read as a broken interface. The shot also has a cursor of its own
+     to watch. */
+  readonly repel = 0;
+  /** The window: its middle, or left of it where a caption stands beside it. */
+  readonly focus = { x: 0, y: 0 };
 
   private L!: Layout;
   private win: Rect = { x: 0, y: 0, w: 0, h: 0 };
@@ -96,18 +122,30 @@ export class InterfaceFormation implements Formation {
       const wh = Math.min(L.band.bottom - H * 0.1, ww * 1.05);
       this.win = { x: pad, y: H * 0.1, w: ww, h: wh };
     } else {
+      /* Beside the caption: from just clear of its column to the frame's
+         right edge, and a little further into that column on a frame wide
+         enough for the caption's text to end well short of it. With no
+         caption to stand beside, in the middle. */
       const wh = H * 0.74;
-      const ww = Math.min(W * 0.53, wh * 1.52);
-      this.win = { x: W - pad * 2 - ww, y: H * 0.13, w: ww, h: wh };
+      const ww = Math.min(W * (L.bare ? 0.86 : W >= 1200 ? 0.62 : 0.58), wh * 1.7);
+      this.win = { x: L.bare ? (W - ww) / 2 : W - pad * 2 - ww, y: H * 0.13, w: ww, h: wh };
     }
     const { x: wx, y: wy, w: ww, h: wh } = this.win;
+    /* Left of the window's middle where it stands beside a caption, so the
+       push-in grows the window mostly away from the caption's column and
+       into the frame's own margin. */
+    this.focus.x = wx + ww * (L.bare || portrait ? 0.5 : 0.3);
+    this.focus.y = wy + wh / 2;
     this.tb = clamp(wh * 0.07, 18, 30);
     this.sbw = portrait ? 0 : ww * 0.2;
 
-    // Fit the dot pitch to the budget: a denser interface on a bigger frame.
-    const budget = (N - 1) * 0.8;
-    let sp = clamp(Math.min(ww, wh) / 95, 3.4, 6.5);
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    /* Fit the dot pitch to the budget, starting from the finest pitch at
+       which a row of points still reads as points and opening it up until the
+       interface fits. A bigger frame gets more interface at the same grain,
+       not the same interface drawn coarser. */
+    const budget = (N - 1) * 0.86;
+    let sp = PITCH_MIN;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       this.build(sp);
       if (this.slots.length <= budget) break;
       sp *= Math.sqrt(this.slots.length / budget) * 1.02;
@@ -119,19 +157,47 @@ export class InterfaceFormation implements Formation {
     const cloudCx = wx + ww * 0.55;
     const cloudCy = wy + wh * 0.5;
 
-    // Leftovers settle around the outside of the window as dust.
+    /* Leftovers. A few settle close round the window as dust, thinning with
+       distance from it; the rest wait unseen inside it. They used to be
+       spread over the whole frame, which laid them across the empty column
+       above the caption, where they read as dirt on the paper. */
+    const reach = clamp(Math.min(W, H) * 0.16, 40, 120);
+    const dustMax = Math.floor((N - 1) * DUST);
+    const leftover = this.parts.length - 1;
+    let dust = 0;
     while (this.slots.length < N - 1) {
-      let x = 0;
-      let y = 0;
-      for (let guard = 0; guard < 12; guard += 1) {
-        x = random() * W;
-        y = L.band.top + random() * (H * 0.9 - L.band.top);
-        const inside = x > wx - 20 && x < wx + ww + 20 && y > wy - 20 && y < wy + wh + 20;
-        const inCaption =
-          x < L.caption.x + L.caption.w && y > L.caption.y - 20;
-        if (!inside && !inCaption) break;
+      let x = wx + random() * ww;
+      let y = wy + random() * wh;
+      let a = 0;
+      if (dust < dustMax) {
+        dust += 1;
+        for (let guard = 0; guard < 8; guard += 1) {
+          // A place along the window's outline, then out from it: more of them near than far.
+          const along = random() * 2 * (ww + wh);
+          const away = 14 + random() * random() * reach;
+          let px = wx - away;
+          let py = wy + along - ww * 2 - wh;
+          if (along < ww) {
+            px = wx + along;
+            py = wy - away;
+          } else if (along < ww + wh) {
+            px = wx + ww + away;
+            py = wy + along - ww;
+          } else if (along < ww * 2 + wh) {
+            px = wx + along - ww - wh;
+            py = wy + wh + away;
+          }
+          const inCaption = px < L.caption.x + L.caption.w + 20 && py > L.caption.y - 20;
+          if (inCaption || px < 0 || px > W || py < H * 0.05 || py > H * 0.95) continue;
+          x = px;
+          y = py;
+          a = 0.13;
+          break;
+        }
       }
-      this.slots.push({ kind: FIXED, part: this.parts.length - 1, stag: random(), x, y, r: 0.75, a: 0.13, c: 0, i: 0, j: 0 });
+      this.slots.push({
+        kind: FIXED, part: leftover, stag: random(), x, y, r: 0.75, a, c: 0, i: 0, j: 0,
+      });
     }
     this.slots.length = N - 1;
     this.slots.sort((p, q) => sortKey(p.x, p.y, portrait) - sortKey(q.x, q.y, portrait));
@@ -140,8 +206,8 @@ export class InterfaceFormation implements Formation {
     this.cloudY = new Float32Array(N);
     this.phase = new Float32Array(N);
     for (let k = 0; k < N; k += 1) {
-      this.cloudX[k] = cloudCx + gauss() * ww * 0.3;
-      this.cloudY[k] = cloudCy + gauss() * wh * 0.28;
+      this.cloudX[k] = cloudCx + gauss() * ww * 0.36;
+      this.cloudY[k] = cloudCy + gauss() * wh * 0.34;
       this.phase[k] = random() * TAU;
     }
   }
@@ -167,13 +233,14 @@ export class InterfaceFormation implements Formation {
     };
     const row = (
       p: number, x: number, y: number, len: number,
-      r = 1, a = 0.6, c = 0, stag0 = 0, stagSpan = 1
+      r = ROW_R, a = 0.7, c = 0, stag0 = 0, stagSpan = 1
     ) => {
-      const count = Math.max(1, Math.floor(len / sp));
+      const step = sp * ROW_PITCH;
+      const count = Math.max(1, Math.floor(len / step));
       for (let k = 0; k < count; k += 1) {
         this.slots.push({
           kind: FIXED, part: p, stag: stag0 + (k / count) * stagSpan,
-          x: x + k * sp, y, r, a, c, i: 0, j: 0,
+          x: x + k * step, y, r, a, c, i: 0, j: 0,
         });
       }
     };
@@ -185,7 +252,7 @@ export class InterfaceFormation implements Formation {
         const y = cy + ch * 0.02 + k * ch * 0.085;
         const active = k === 1;
         const c = active ? 1 : 0;
-        const a = active ? 0.95 : 0.55;
+        const a = active ? 0.95 : 0.65;
         const x0 = wx + ip;
         for (let q = 0; q < 4; q += 1) {
           this.slots.push({
@@ -195,18 +262,18 @@ export class InterfaceFormation implements Formation {
         }
         if (active) this.heroHome = { x: x0 + sp * 0.5, y: y + sp * 0.5 };
         const len = (sbw - ip * 2 - sp * 3.2) * (0.45 + random() * 0.45);
-        row(pSide, x0 + sp * 3.2, y + sp * 0.5, len, 1, a, c, k / 6, 1 / 6);
+        row(pSide, x0 + sp * 3.2, y + sp * 0.5, len, ROW_R, a, c, k / 6, 1 / 6);
       }
     }
 
     /* ---- Header ---- */
     const pHead = part(0.12, 0.27);
     const hy = cy + ch * 0.03;
-    row(pHead, cx, hy, cw * 0.26, 1.35, 0.9);
+    row(pHead, cx, hy, cw * 0.26, 1.5, 0.92);
     if (portrait) this.heroHome = { x: cx, y: hy - sp * 2.2 };
     const pill = cw * 0.08;
-    row(pHead, cx + cw - pill * 2 - sp * 3, hy, pill, 1, 0.5, 0, 0.5, 0.5);
-    row(pHead, cx + cw - pill, hy, pill, 1, 0.5, 0, 0.7, 0.3);
+    row(pHead, cx + cw - pill * 2 - sp * 3, hy, pill, ROW_R, 0.6, 0, 0.5, 0.5);
+    row(pHead, cx + cw - pill, hy, pill, ROW_R, 0.6, 0, 0.7, 0.3);
 
     /* ---- Figures ---- */
     const pCards = part(0.2, 0.42);
@@ -220,8 +287,8 @@ export class InterfaceFormation implements Formation {
       const x = cx + q * (kw + gap);
       this.cards.push({ x, y: ky, w: kw, h: kh });
       const s0 = q / cardCount;
-      row(pCards, x + ip * 0.6, ky + kh * 0.28, kw * 0.34, 1, 0.55, 0, s0, 0.15);
-      row(pCards, x + ip * 0.6, ky + kh * 0.58, kw * 0.22, 1.55, 0.9, 0, s0 + 0.05, 0.15);
+      row(pCards, x + ip * 0.6, ky + kh * 0.28, kw * 0.34, ROW_R, 0.65, 0, s0, 0.15);
+      row(pCards, x + ip * 0.6, ky + kh * 0.58, kw * 0.22, 1.7, 0.92, 0, s0 + 0.05, 0.15);
       // A sparkline: a short random walk, drawn in points.
       const n = 14;
       let v = 0.5;
@@ -246,7 +313,7 @@ export class InterfaceFormation implements Formation {
     };
     const P = this.plot;
     const pChartHead = part(0.34, 0.46);
-    row(pChartHead, C.x + ip * 0.6, C.y + ip * 0.9, C.w * 0.2, 1, 0.6);
+    row(pChartHead, C.x + ip * 0.6, C.y + ip * 0.9, C.w * 0.2);
 
     const segW = Math.max(18, C.w * 0.07);
     this.segments = [0, 1, 2].map((k) => ({
@@ -279,18 +346,22 @@ export class InterfaceFormation implements Formation {
       });
     }
 
-    // Stippled fill under the line, hung from the curve so it reflows with it.
+    /* Stippled fill under the line: a regular grid over the whole plot, of
+       which only the part under the curve is shown (see `targets`). Dense
+       enough to read as a tone: this and the bars are the two places the
+       interface carries weight rather than outline. Every place on the grid
+       is filled. With some left out at random, which suited the fill when it
+       hung from the curve, a regular grid reads as a halftone with holes. */
     const pStipple = part(0.44, 0.63);
-    const pitch = sp * 1.45;
+    const pitch = sp * 1.4;
     const cols = Math.floor((P.x1 - P.x0) / pitch);
     const rows = Math.floor((P.y1 - P.y0) / pitch);
     for (let a = 0; a <= cols; a += 1) {
       for (let b = 1; b <= rows; b += 1) {
-        if (random() > 0.5) continue;
         const fx = a / cols;
         this.slots.push({
           kind: STIPPLE, part: pStipple, stag: fx,
-          x: P.x0 + fx * (P.x1 - P.x0), y: 0, r: 0.8, a: 0.3, c: 0,
+          x: P.x0 + fx * (P.x1 - P.x0), y: 0, r: 0.8, a: 0.38, c: 0,
           i: fx, j: b / (rows + 0.5),
         });
       }
@@ -305,18 +376,22 @@ export class InterfaceFormation implements Formation {
       const pitchX = (B.w - ip * 1.2) / count;
       const base = B.y + B.h * 0.86;
       const rowsB = Math.floor((B.h * 0.6) / sp);
+      /* As many points wide as leaves a gap between one bar and the next:
+         four on the live frame, one on a storyboard card, where anything
+         wider ran the eight bars together into a single block. */
+      const barCols = clamp(Math.floor((pitchX * BAR_FILL) / sp), 1, 4);
       this.barGeom = { count, x0: B.x + ip * 0.6, pitch: pitchX, base, rows: rowsB, sp };
       this.barA = Array.from({ length: count }, (_, k) => 0.35 + 0.55 * Math.abs(Math.sin(k * 1.3 + 0.5)));
       this.barB = Array.from({ length: count }, (_, k) => 0.3 + 0.6 * Math.abs(Math.cos(k * 0.9 + 0.2)));
       const pBarHead = part(0.36, 0.48);
-      row(pBarHead, B.x + ip * 0.6, B.y + ip * 0.9, B.w * 0.3, 1, 0.6);
+      row(pBarHead, B.x + ip * 0.6, B.y + ip * 0.9, B.w * 0.3);
       const pBars = part(0.48, 0.67);
       for (let b = 0; b < count; b += 1) {
         for (let k = 0; k < rowsB; k += 1) {
-          for (let col = 0; col < 2; col += 1) {
+          for (let col = 0; col < barCols; col += 1) {
             this.slots.push({
               kind: BAR, part: pBars, stag: (b / count) * 0.6 + (k / rowsB) * 0.4,
-              x: this.barGeom.x0 + pitchX * (b + 0.5) + (col - 0.5) * sp,
+              x: this.barGeom.x0 + pitchX * (b + 0.5) + (col - (barCols - 1) / 2) * sp,
               y: 0, r: 1, a: 0.85, c: 0, i: b, j: k,
             });
           }
@@ -330,9 +405,9 @@ export class InterfaceFormation implements Formation {
     const tableRows = portrait ? 2 : 3;
     for (let k = 0; k < tableRows; k += 1) {
       const y = this.tableTop + k * ch * 0.055;
-      row(pTable, cx, y, cw * 0.2, 1, 0.5, 0, k / tableRows, 0.1);
-      row(pTable, cx + cw * 0.32, y, cw * (0.2 + random() * 0.14), 1, 0.45, 0, k / tableRows + 0.05, 0.1);
-      row(pTable, cx + cw * 0.8, y, cw * 0.12, 1, 0.5, 0, k / tableRows + 0.1, 0.1);
+      row(pTable, cx, y, cw * 0.2, ROW_R, 0.62, 0, k / tableRows, 0.1);
+      row(pTable, cx + cw * 0.32, y, cw * (0.2 + random() * 0.14), ROW_R, 0.55, 0, k / tableRows + 0.05, 0.1);
+      row(pTable, cx + cw * 0.8, y, cw * 0.12, ROW_R, 0.62, 0, k / tableRows + 0.1, 0.1);
     }
 
     // The part leftovers belong to: they drift out to the margins as it builds.
@@ -376,8 +451,15 @@ export class InterfaceFormation implements Formation {
           fy = this.seriesY(slot.i, q);
           break;
         case STIPPLE: {
+          /* Each point keeps its place on the grid and shows only while the
+             line is above it; the ones over the line wait tucked just under
+             it. Hung from the curve instead, the rows closed up wherever the
+             line ran low and overprinted into bars, so the fill was darkest
+             where the value was smallest. */
           const top = this.curveAt(slot.i, q);
-          fy = top + slot.j * (this.plot.y1 - top);
+          const gy = this.plot.y0 + slot.j * (this.plot.y1 - this.plot.y0);
+          fy = Math.max(top + 2, gy);
+          alpha = slot.a * clamp((gy - top - 2) / 5);
           break;
         }
         case BAR: {
@@ -396,7 +478,8 @@ export class InterfaceFormation implements Formation {
       out.x[n] = lerp(cxn, fx, e);
       out.y[n] = lerp(cyn, fy, e);
       out.r[n] = lerp(0.8, slot.r, b);
-      out.a[n] = lerp(0.28, alpha, b);
+      // Faint while it waits: at three times the old population the cloud printed as a grey mass.
+      out.a[n] = lerp(0.18, alpha, b);
       out.c[n] = slot.c * b;
     }
 
@@ -407,26 +490,27 @@ export class InterfaceFormation implements Formation {
     const m = easeInOutCubic(progress(0.5, 0.6, s));
     out.x[0] = lerp(this.heroHome.x, hx, m);
     out.y[0] = lerp(this.heroHome.y, hy, m);
-    out.r[0] = 3.3;
+    out.r[0] = this.L.hero;
     out.a[0] = 1;
     out.c[0] = 1;
   }
 
   overlay(g: CanvasRenderingContext2D, s: number, _t: number, layer: 0 | 1, vis: number) {
-    const { theme } = this.L;
+    const { theme, unit: u } = this.L;
     const { x: wx, y: wy, w: ww, h: wh } = this.win;
 
     if (layer === 0) {
-      g.lineWidth = 1;
       g.strokeStyle = theme.ink;
 
-      // The window, drawn on.
-      g.globalAlpha = vis * 0.7;
+      // The window, drawn on. Its outline is the heaviest line in the shot.
+      g.lineWidth = 1.5;
+      g.globalAlpha = vis * 0.8;
       g.beginPath();
       roundRectPath(g, wx, wy, ww, wh, 10);
       strokeDrawn(g, 2 * (ww + wh), progress(0, 0.14, s));
 
-      g.globalAlpha = vis * 0.4;
+      g.lineWidth = 1;
+      g.globalAlpha = vis * 0.55;
       g.beginPath();
       g.moveTo(wx, wy + this.tb);
       g.lineTo(wx + ww, wy + this.tb);
@@ -439,7 +523,7 @@ export class InterfaceFormation implements Formation {
       }
 
       // Window controls, popping in on the site's spring.
-      g.globalAlpha = vis * 0.55;
+      g.globalAlpha = vis * 0.7;
       for (let k = 0; k < 3; k += 1) {
         const pop = springOut(progress(0.1 + k * 0.02, 0.2 + k * 0.02, s));
         if (pop <= 0) continue;
@@ -449,7 +533,7 @@ export class InterfaceFormation implements Formation {
       }
 
       // Panels.
-      g.globalAlpha = vis * 0.4;
+      g.globalAlpha = vis * 0.55;
       this.cards.forEach((c, k) => {
         g.beginPath();
         roundRectPath(g, c.x, c.y, c.w, c.h, 6);
@@ -468,7 +552,7 @@ export class InterfaceFormation implements Formation {
 
       // Axes and a faint grid.
       const P = this.plot;
-      g.globalAlpha = vis * 0.55;
+      g.globalAlpha = vis * 0.72;
       g.beginPath();
       g.moveTo(P.x0, P.y1);
       g.lineTo(P.x1, P.y1);
@@ -477,7 +561,7 @@ export class InterfaceFormation implements Formation {
       g.moveTo(P.x0, P.y1);
       g.lineTo(P.x0, P.y0);
       strokeDrawn(g, P.y1 - P.y0, progress(0.36, 0.44, s));
-      g.globalAlpha = vis * 0.14 * progress(0.38, 0.46, s);
+      g.globalAlpha = vis * 0.2 * progress(0.38, 0.46, s);
       g.setLineDash([2, 4]);
       g.beginPath();
       for (let k = 1; k <= 3; k += 1) {
@@ -492,7 +576,7 @@ export class InterfaceFormation implements Formation {
       const segIn = progress(0.36, 0.44, s);
       const selected = s < 0.79 ? 0 : 2;
       this.segments.forEach((r, k) => {
-        g.globalAlpha = vis * segIn * (k === selected ? 0.85 : 0.4);
+        g.globalAlpha = vis * segIn * (k === selected ? 0.88 : 0.55);
         g.beginPath();
         roundRectPath(g, r.x, r.y, r.w, r.h, 3);
         if (k === selected) {
@@ -504,7 +588,7 @@ export class InterfaceFormation implements Formation {
       });
 
       if (this.tableTop > 0) {
-        g.globalAlpha = vis * 0.3;
+        g.globalAlpha = vis * 0.42;
         g.beginPath();
         const y = this.tableTop - 10;
         g.moveTo(wx + this.sbw + 12, y);
@@ -533,29 +617,44 @@ export class InterfaceFormation implements Formation {
       g.stroke();
       g.setLineDash([]);
 
-      const tw = Math.max(64, this.chart.w * 0.16);
-      const th = 30;
-      const tx = Math.min(hx + 12, this.chart.x + this.chart.w - tw - 6);
-      const ty = hy - th - 12;
-      g.globalAlpha = tip * 0.92;
-      g.fillStyle = '#e2dfd9';
-      g.beginPath();
-      roundRectPath(g, tx, ty, tw, th, 4);
-      g.fill();
-      g.globalAlpha = tip * 0.5;
-      g.stroke();
-      g.globalAlpha = tip * 0.6;
-      g.lineWidth = 2;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(tx + 8, ty + 11);
-      g.lineTo(tx + tw * 0.55, ty + 11);
-      g.stroke();
-      g.globalAlpha = tip * 0.3;
-      g.beginPath();
-      g.moveTo(tx + 8, ty + 20);
-      g.lineTo(tx + tw * 0.75, ty + 20);
-      g.stroke();
+      /* The plate is sized with the frame, like everything else set in px: at
+         one size it covered the range control on a storyboard card. It
+         stands clear of the walnut point's ring, up and to the right of it.
+         Where the chart is so shallow that this would tuck it under the
+         range control, which is where the mock cursor comes to rest, it
+         stands to the left instead; and on the smallest cards, where there
+         is no clear place for it either side, it is left out, the way the
+         network's column heads are: the crosshair still marks the point. */
+      const tw = Math.max(64 * u, this.chart.w * 0.16);
+      const th = 30 * u;
+      const ty = hy - th - 14 * u;
+      const first = this.segments[0];
+      const last = this.segments[this.segments.length - 1];
+      const crowds = (x: number) =>
+        ty < first.y + first.h + 12 * u && x + tw > first.x - 6 && x < last.x + last.w + 6;
+      let tx = Math.min(hx + 14 * u, this.chart.x + this.chart.w - tw - 6);
+      if (crowds(tx)) tx = hx - 14 * u - tw;
+      if (!crowds(tx) && tx > this.plot.x0) {
+        g.globalAlpha = tip * 0.92;
+        g.fillStyle = '#e2dfd9';
+        g.beginPath();
+        roundRectPath(g, tx, ty, tw, th, 4);
+        g.fill();
+        g.globalAlpha = tip * 0.5;
+        g.stroke();
+        g.globalAlpha = tip * 0.6;
+        g.lineWidth = 2 * u;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(tx + 8 * u, ty + th * 0.37);
+        g.lineTo(tx + tw * 0.55, ty + th * 0.37);
+        g.stroke();
+        g.globalAlpha = tip * 0.3;
+        g.beginPath();
+        g.moveTo(tx + 8 * u, ty + th * 0.67);
+        g.lineTo(tx + tw * 0.75, ty + th * 0.67);
+        g.stroke();
+      }
       g.lineWidth = 1;
       g.lineCap = 'butt';
     }
@@ -590,7 +689,7 @@ export class InterfaceFormation implements Formation {
       const press = 1 - 0.18 * Math.sin(Math.PI * progress(0.775, 0.8, s));
       g.save();
       g.translate(cx, cy);
-      g.scale(press, press);
+      g.scale(press * u, press * u);
       g.globalAlpha = cursorIn;
       g.beginPath();
       g.moveTo(0, 0);

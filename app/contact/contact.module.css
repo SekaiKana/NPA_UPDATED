@@ -1,21 +1,102 @@
-.grid {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: var(--s-6);
-  align-items: start;
+/* =============================================================
+   THE PAGE
+   The masthead and the form are one box. On a narrow screen they
+   stack, masthead first and the form straight after it. From
+   1100px they stand side by side, so the form is on the first
+   screen beside the title instead of a scroll below it.
+   ============================================================= */
+
+/* The title's scale on this route (read by the shell only under the
+   MASTHEAD_POSTER switch). "Contact" sets about 3.15em wide, so the size is
+   what fits the left column of the grid below, and never more than 12vw. */
+.masthead {
+  --masthead-size: clamp(
+    4.5rem,
+    min(
+      12vw,
+      calc(((min(100vw, var(--measure)) - 2 * var(--gutter) - var(--s-5)) * 5 / 12) / 3.15)
+    ),
+    12rem
+  );
+  --masthead-leading: 0.85;
+  --masthead-tracking: -0.03em;
+  --masthead-size-ja: clamp(2.5rem, 5.6vw, 5.6rem);
 }
 
-/* ---- Form ---- */
+/* The drawing has a place only beside the form. Stacked, a block of art
+   between the lead and the first field would push the form off the first
+   screen, which is the one thing this page is for. */
+.art { display: none; }
 
-/* The column's top rule is a DrawnRule, ruled in on arrival; the border stays,
-   transparent, so the layout is unchanged. */
+.sheet { padding-bottom: var(--s-6); }
+
+@media (min-width: 1100px) {
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--s-5);
+    align-items: start;
+  }
+
+  /* Two classes deep, so these outrank the shell's own masthead rule
+     whichever stylesheet loads first. The masthead stays under the
+     navigation while the form scrolls past it; its top padding already
+     clears the bar, so it sticks at the very top. */
+  .page .masthead {
+    --masthead-air: var(--s-5);
+    position: sticky;
+    top: 0;
+    padding-bottom: var(--s-4);
+  }
+
+  /* The form starts level with the label. */
+  .sheet { padding-top: calc(var(--nav-h) + var(--s-5)); }
+
+  /* The slot for the target, under the lead. Its height gives way on a short
+     screen so that the whole target stays on the first screen with the title:
+     24rem is what the label, title and lead take above it. */
+  .page .art {
+    display: block;
+    position: relative;
+    inset: auto;
+    width: 22rem;
+    max-width: 100%;
+    height: clamp(10rem, calc(100svh - var(--nav-h) - 24rem), 22rem);
+    margin-top: var(--s-4);
+    --fit: 0.9;
+  }
+}
+
+/* ---- Plate ---- */
+
+/* Behind the FORM_PLATE switch (lib/site/flags.ts). The fields stay
+   underlined; the plate is one surface under the whole sheet. The padding
+   gives way on a phone, where four rem a side would leave the fields a
+   column barely wider than a word. */
+:global(html[data-form-plate]) .plate {
+  padding: clamp(1.25rem, 5vw, var(--s-5));
+}
+
+/* =============================================================
+   THE SHEET
+   A ruled sheet: each field is one line across the column, its
+   label at the left and what is typed at the right, on the same
+   baseline. Lines and not boxes: a filled box would fight the
+   hairline-rule structure the rest of the page is built from.
+   ============================================================= */
+
+/* Off the plate the sheet's top rule is a DrawnRule, ruled in on arrival; the
+   border stays, transparent, so the layout is unchanged. */
 .form {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
   border-top: 1px solid transparent;
   padding-top: var(--s-4);
+}
+
+/* On the plate there is no top rule, and the plate's padding is the air. */
+:global(html[data-form-plate]) .form {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .honey {
@@ -27,23 +108,50 @@
   white-space: nowrap;
 }
 
+/* The fields fold away once a message is through. A grid row can be eased
+   from its content's height to nothing, which a height cannot. */
+.fields {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.9s var(--ease-io), opacity var(--t-fast) var(--ease);
+}
+
+.fieldsInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-height: 0;
+}
+
+.fields[data-sent] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* Clipped only while folding: at rest a clip would cut the focus ring of a
+   field and the button as it leans toward the cursor. */
+.fields[data-sent] .fieldsInner { overflow: hidden; }
+
 .field {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.15rem;
+  border-bottom: 1px solid var(--rule-primary);
+  transition: border-color var(--t-fast) var(--ease);
 }
 
+.field:hover { border-bottom-color: var(--ink); }
+
 /* The field in use gets a walnut line ruled in along its underline, from the
-   left, over the hairline already there. The input is the field's last child,
-   so the field's bottom edge is exactly the input's underline. */
+   left, over the hairline already there. */
 .field::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 1px;
+  bottom: -1px;
+  height: 2px;
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left center;
@@ -53,124 +161,199 @@
 
 .field:focus-within::after { transform: scaleX(1); }
 
+/* "Required" stands directly after the label it belongs to, and drops under
+   it where the two do not fit the column side by side. */
 .labelRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-2);
+  column-gap: 0.5rem;
   cursor: pointer;
 }
 
 .req {
   font-family: var(--font-sans);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
-  color: var(--accent);
+  color: var(--ink-3);
+  transition: color var(--t-fast) var(--ease);
 }
 
-/* Underlined inputs rather than boxes — a filled box would fight the
-   hairline-rule structure the rest of the page is built from. */
+/* What is typed is set in the display face: it is the visitor's own line on
+   the sheet, and the largest thing on it. */
 .input,
 .textarea {
+  display: block;
   width: 100%;
-  font-family: var(--font-sans);
-  font-size: 1.0625rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
   color: var(--ink);
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--rule-strong);
-  padding: 0.6rem 0;
-  transition: border-color var(--t-fast) var(--ease);
+  border-radius: 0;
+  padding: 0.35rem 0 0.55rem;
 }
 
-.input:hover,
-.textarea:hover { border-bottom-color: var(--ink-2); }
-
-/* The underline itself stays put on focus: the walnut line ruled in by
-   `.field::after` is the focus state, and colouring the border underneath it
-   at the same moment would hide the drawing. */
+/* The line ruled in under the field is the focus state, for a pointer and
+   for the keyboard alike: a text field shows its focus ring on a click too,
+   and a box round one cell of a ruled sheet reads as a mistake in it. */
 .input:focus,
-.textarea:focus {
-  outline: none;
-}
-
+.textarea:focus,
 .input:focus-visible,
 .textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline: none;
 }
 
 .input:disabled,
 .textarea:disabled { opacity: 0.5; }
 
+/* Where the page is stacked it is used by touch, and a one-line field came
+   out a pixel short of the 44px a thumb needs. */
+@media (max-width: 1099px) {
+  .input { min-height: 44px; }
+}
+
+/* Four lines to start with, and then as tall as what is written in it, where
+   the browser can size a field to its content. A handle to drag has no place
+   on a sheet that grows by itself. */
 .textarea {
-  resize: vertical;
-  min-height: 8rem;
-  line-height: 1.6;
+  resize: none;
+  min-height: calc(4 * 1.3em + 0.9rem);
+  field-sizing: content;
+}
+
+/* A field that failed the last attempt to send. The page has no words for
+   what is wrong, so the line and the field's own "Required" turn the red the
+   status line already uses. */
+.field:has([aria-invalid='true']) { border-bottom-color: #9c2b1c; }
+.field:has([aria-invalid='true'])::after { background: #9c2b1c; }
+.field:has([aria-invalid='true']) .req { color: #9c2b1c; }
+
+@media (min-width: 720px) {
+  .field {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    column-gap: var(--s-3);
+    align-items: baseline;
+  }
 }
 
 .actions { margin-top: var(--s-2); }
 
+/* The one filled control on the page: sending is what the page is for, so it
+   is solid where every other pill on the site is an outline. */
 .submit {
   display: inline-flex;
   align-items: center;
   gap: 1rem;
-  padding: 1.05rem 2.2rem;
-  border: 1px solid var(--ink);
+  height: 56px;
+  padding: 0 2rem;
+  border: 0;
   border-radius: 999px;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-
-.submit:hover:not(:disabled) {
   background: var(--ink);
   color: var(--ground);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
+
+.submit:hover:not(:disabled) { background: var(--accent); }
+
+.submit:active:not(:disabled) { transform: scale(0.97); }
 
 .submit:disabled { opacity: 0.55; cursor: progress; }
 
-.submitArrow { transition: transform var(--t-mid) var(--ease); }
-.submit:hover:not(:disabled) .submitArrow { transform: translateX(6px); }
+/* The arrow rides in a disc of the page's own colour. */
+.submitArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform var(--t-mid) var(--ease);
+}
 
+.submit:hover:not(:disabled) .submitArrow { transform: translateX(4px); }
+
+/* The live region takes no room until it has something to say. */
 .status {
-  min-height: 1.4em;
   font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--ink-2);
 }
 
+.status:not(:empty) { margin-top: var(--s-3); }
+
 .statusError { color: #9c2b1c; }
 
-/* ---- Aside ---- */
+/* The answer to a sent message stands alone where the fields were. */
+.fields[data-sent] + .status { margin-top: 0; }
 
-.aside {
+/* Mincho is shaved by the reveal mask at a Latin leading. */
+:global(html[lang='ja']) .sent { line-height: 1.2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fields { transition: none; }
+}
+
+/* =============================================================
+   THE ADDRESS
+   The page closes on the address itself, set as the largest line
+   it can be on one line at every width.
+   ============================================================= */
+
+/* The top rule is a DrawnRule; the border stays, transparent, so the band
+   keeps the line's place. */
+.addressInner {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-2);
   border-top: 1px solid transparent;
-  padding-top: var(--s-4);
+  padding-block: var(--s-6);
 }
 
-.asideBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
+/* The station that draws nothing (see the page). It measures as the band
+   itself, and only where the target it follows is laid out. */
+.rest { display: none; }
+
+@media (min-width: 1100px) {
+  .addressInner .rest {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .bigEmail {
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: clamp(1.25rem, 2.4vw, 2rem);
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-weight: 500;
+  font-size: clamp(1.25rem, 5.6vw, 5.75rem);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   width: fit-content;
-  word-break: break-word;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 880px) {
-  .grid { grid-template-columns: 1fr; gap: var(--s-5); }
+/* On a phone the address is one line about 26px tall, less than a thumb
+   needs. Its reach is taken out to 44px above and below the line without
+   moving anything. Where the line is already taller this comes to nothing,
+   so a wide screen is unchanged. The underline is the other pseudo-element. */
+.bigEmail::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - 44px) / 2));
 }

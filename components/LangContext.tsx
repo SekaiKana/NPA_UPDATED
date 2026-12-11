@@ -32,7 +32,7 @@ interface LangContextValue {
  * Operating facts the studio already states: clients receive the source code;
  * a tightly scoped first version often takes about two weeks. Do not invent
  * clients, results, cadences, reply SLAs or capabilities. Hero lines stay
- * short enough to clear the WebGL cluster.
+ * short enough to clear the hero art.
  *
  * Biographies keep supplied facts only. Each person should read their own
  * before publication.

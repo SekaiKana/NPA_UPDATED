@@ -1,13 +1,27 @@
+/* The footer is one composed screen that ends on the mark: the closing
+   prompt at the left, the particle body's last drawing at the right, and the
+   link row with its base line underneath. */
 .footer {
   position: relative;
   z-index: 1;
-  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+
+  /* The side of the mark's square from 1100px up: what a screen has left
+     once the navigation is off the top and the link row with its base line
+     (`--foot-low`, measured by Footer.tsx) is off the bottom, less a margin
+     above and below. The slot stands directly above the link row, so at the
+     last scroll position the whole mark is on screen however short the
+     window is. 40vw keeps it a companion to the headline on a tall one. */
+  --mark-side: min(40vw, calc(100svh - var(--nav-h) - var(--foot-low, 20rem) - 2 * var(--s-4)));
 }
 
 /* ---- Closing CTA ---- */
 
+/* The top padding clears the navigation, so that with the footer filling the
+   screen the label is the first thing under it. */
 .cta {
-  padding-block: var(--s-8) var(--s-7);
+  padding-block: calc(var(--nav-h) + var(--s-4)) var(--s-5);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -46,13 +60,118 @@
 .ctaArrow { transition: transform var(--t-mid) var(--ease); }
 .ctaLink:hover .ctaArrow { transform: translateX(6px); }
 
-/* ---- Grid ---- */
+/* ---- The headline as the link ----
+   Behind the `CTA_HEADLINE_LINK` switch (lib/site/flags.ts). The same words
+   stood in the navigation, as this headline and again on a pill under it, so
+   the headline is the action and the pill is gone. Off, the rules above are
+   the whole of it, as before. */
+
+/* The size is set here and the h2 and the arrow's disc both take it, so the
+   disc can be measured in the headline's own em. */
+:global(html[data-cta-link]) .ctaHead {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.12em;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--s-3);
+  font-size: clamp(3rem, min(8.2vw, 13svh), 8.75rem);
+  color: var(--ink);
+}
+
+/* 3.4em is a little over "a project", so the three words set on two lines. */
+:global(html[data-cta-link]) .ctaHeadline {
+  margin: 0;
+  font-size: 1em;
+  line-height: 0.98;
+  max-width: 3.4em;
+}
+
+/* The hero's Japanese size, so the page opens and closes at one size. Six
+   characters hold one line. The leading opens to 1.2 because the line rises
+   inside a reveal mask one line box tall, which shaves Mincho at the Latin
+   leading. */
+:global(html[data-cta-link][lang='ja']) .ctaHead {
+  font-size: clamp(1.9rem, 6.1vw, 6.1rem);
+}
+
+:global(html[data-cta-link][lang='ja']) .ctaHeadline {
+  line-height: 1.2;
+  max-width: none;
+}
+
+/* A flex box, so the disc inside is not set on a line of text with a line's
+   leading round it: the box is exactly the disc, standing on the foot of the
+   headline's last line. */
+.ctaDiscSlot {
+  display: flex;
+  flex: none;
+}
+
+/* The disc is centred on the x-height of the last line. That line's baseline
+   is 0.136em above its foot at this leading and half the x-height is another
+   0.2em, so the centre belongs 0.336em up, wherever the disc's own size has
+   put it. */
+.ctaDisc {
+  --d: clamp(44px, 0.56em, 88px);
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  color: var(--ink);
+  translate: 0 calc(var(--d) / 2 - 0.336em);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+/* Kana and kanji have no x-height. The disc is centred on the glyphs' own
+   box, whose middle is 0.626em above the foot of the line at this leading. */
+:global(html[lang='ja']) .ctaDisc {
+  translate: 0 calc(var(--d) / 2 - 0.626em);
+}
+
+.ctaDiscArrow {
+  width: 38%;
+  height: 38%;
+  transition: transform var(--t-mid) var(--ease);
+}
+
+/* The disc fills with the accent, and the arrow goes ink and turns to point
+   up and out. */
+.ctaHead:hover .ctaDisc,
+.ctaHead:focus-visible .ctaDisc {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ground-ink);
+}
+
+.ctaHead:hover .ctaDiscArrow,
+.ctaHead:focus-visible .ctaDiscArrow {
+  transform: rotate(-45deg);
+}
+
+:global(html[data-cta-link]) .ctaBody {
+  margin-top: var(--s-3);
+  max-width: 26rem;
+}
+
+/* ---- Link row and base ---- */
+
+/* Measured as one: its height is `--foot-low`. The footer's bottom padding
+   is here and not on the footer so that the measurement includes it. It is
+   also what the mark's slot is positioned against. */
+.low {
+  position: relative;
+  padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+}
 
 .grid {
   display: grid;
   grid-template-columns: 1.6fr 1fr 1.2fr;
   gap: var(--s-4);
-  padding-block: var(--s-6) var(--s-5);
+  padding-block: var(--s-6) var(--s-4);
 }
 
 .brand {
@@ -62,12 +181,14 @@
   align-items: flex-start;
 }
 
-/* The mark art is dark-on-transparent, made for the bone ground; inverting
-   it is cheaper and sharper than shipping a second asset. */
-/* No `filter: invert(1)` here. The mark is walnut brown, and inverting brown
-   lands on pale blue — which is exactly the tint that kept showing up in the
-   footer. The light artwork is a separate file; use that instead. */
+/* The light artwork is a separate file. No `filter: invert(1)` on the dark
+   one: the mark is walnut brown, and inverting brown lands on pale blue,
+   which is exactly the tint that kept showing up in the footer.
+
+   It is the stand-in for the drawn mark and shows only where no particle
+   body runs (the rules are with the mark's slot below). */
 .brandMark {
+  display: none;
   width: 44px;
   height: 44px;
   object-fit: contain;
@@ -112,11 +233,112 @@
   border-top: 1px solid var(--rule-faint);
 }
 
+/* ---- The mark ----
+   The slot the particle body draws the flat mark in (the element is a
+   ParticleAnchor, and empty). The drawing fills 0.92 of the slot's shorter
+   side and its ink keeps about an eighth of the slot clear on every side, so
+   with the margins here no ring or stroke comes within 48px of the links,
+   the base line or the headline.
+
+   Below 1100px it is a block between the link row and the base line, so a
+   phone also ends on the mark. */
+.mark {
+  position: relative;
+  inset: auto;
+  height: min(64vw, 40svh);
+  margin-bottom: var(--s-3);
+  --fit: 0.92;
+}
+
+/* From 1100px the copy keeps the left and the mark stands at the right,
+   lifted out of the flow to sit directly above the link row. */
+@media (min-width: 1100px) {
+  .mark {
+    position: absolute;
+    right: var(--gutter);
+    bottom: calc(100% + var(--s-4));
+    width: var(--mark-side);
+    height: var(--mark-side);
+    margin: 0;
+  }
+
+  .grid { padding-block: var(--s-5) var(--s-4); }
+}
+
+/* On a short screen the link row closes up, because every pixel it gives
+   back goes to the mark. */
+@media (min-width: 1100px) and (max-height: 819px) {
+  .grid { padding-block: var(--s-4) var(--s-3); }
+  .low { padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* On a screen tall enough to hold all of it, the footer with its prompt is
+   exactly one screen and the last frame of the page is the whole footer.
+   Room is made for the mark only where a body will draw it: where none will
+   (reduced motion, no canvas, no body, or a page without the prompt) the
+   footer is its copy and its links and nothing is held open. */
+@media (min-width: 1100px) and (min-height: 820px) and (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-stage='none'], [data-body='off'])) .footer[data-cta] {
+    min-height: 100svh;
+  }
+
+  /* The prompt stands in the middle of the room it is given, which puts it
+     level with the mark beside it. Hung from the top, the one-line Japanese
+     headline left the lower half of its side empty while the mark sat
+     centred in the other. */
+  :global(html:not([data-stage='none'], [data-body='off'])) .cta {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* A flex item with automatic side margins shrinks to its contents. The
+     shell keeps the full measure. */
+  :global(html:not([data-stage='none'], [data-body='off'])) .cta > :global(.shell) {
+    width: 100%;
+  }
+}
+
+/* The small picture stands in wherever the drawn mark cannot come, and on
+   the pages whose footer has no prompt and so no drawn mark (Footer.tsx). */
+:global(html:is([data-stage='none'], [data-body='off'])) .brandMark { display: block; }
+
+.footer:not([data-cta]) .brandMark { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brandMark { display: block; }
+}
+
 @media (max-width: 880px) {
   .grid { grid-template-columns: 1fr 1fr; }
   .brand { grid-column: 1 / -1; }
 }
 
+/* With `PHONE_BODY` off no slot registers on a phone, so there is no drawn
+   mark there either: the block goes and the picture stands in. */
+@media (max-width: 720px) {
+  :global(html:not([data-phone-body])) .mark { display: none; }
+  :global(html:not([data-phone-body])) .brandMark { display: block; }
+}
+
 @media (max-width: 560px) {
   .grid { grid-template-columns: 1fr; }
+}
+
+/* Below the wide layout the footer is read on a touch screen, and its links
+   were 28px tall and 37px apart: under a fingertip, and close enough to
+   press the neighbour. Each link keeps its box, so the type and the
+   underline stay where they are, and is pressed through a larger area laid
+   over it: 8px more above and below makes 44px. The list opens to 16px
+   between links so that those areas meet and never overlap. */
+@media (max-width: 1099px) {
+  .list { gap: 1rem; }
+
+  .list a::before,
+  .email::before {
+    content: '';
+    position: absolute;
+    inset: -8px -16px;
+  }
 }

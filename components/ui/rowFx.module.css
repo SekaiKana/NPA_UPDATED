@@ -89,14 +89,19 @@
 }
 
 /* ---- The index number ----
-   The pop. It is the smallest thing in the row and the only one that changes
-   size, which is why it can take the livelier of the two springs without the
-   row as a whole looking unstable. Anchored left so the digits grow into the
-   gutter instead of pushing the title. */
+   The pop. It is the only thing in the row that changes size, which is why
+   it can take the livelier of the two springs without the row as a whole
+   looking unstable. Anchored left so the digits grow into the gutter instead
+   of pushing the title.
+
+   9%, where it was 24%. The number was a 12px figure then, and a quarter of
+   12px is a nudge. It is set in the display face at up to 2rem now, where a
+   quarter is 8px of growth and the overshoot on top of it: the number
+   jumped out of its row. 9% of the new size is the nudge the old one was. */
 .index {
   display: inline-block;
   transform-origin: left center;
-  transform: scale(calc(1 + var(--on, 0) * 0.24)) translateY(calc(var(--on, 0) * -1px));
+  transform: scale(calc(1 + var(--on, 0) * 0.09)) translateY(calc(var(--on, 0) * -1px));
   transition:
     transform var(--t-spring) var(--ease-spring-pop),
     color var(--t-fast) var(--ease);

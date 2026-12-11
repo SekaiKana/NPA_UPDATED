@@ -7,6 +7,19 @@ import Navigation from '@/components/chrome/Navigation';
 import Footer from '@/components/chrome/Footer';
 import Cursor from '@/components/chrome/Cursor';
 import Preloader from '@/components/intro/Preloader';
+import {
+  APPROACH_PLATE,
+  CTA_HEADLINE_LINK,
+  FORM_PLATE,
+  HERO_BAND,
+  HERO_CTA,
+  MASTHEAD_POSTER,
+  PHONE_BODY,
+  PHONE_MASTHEAD_ART,
+  SPEC_FIGURE,
+  STATEMENT_RING,
+  WORK_CTA_BAND,
+} from '@/lib/site/flags';
 
 /* Display. EB Garamond is an oldstyle, not a Didone: low stroke contrast,
    small aperture, a true italic with its own skeleton. It has no `opsz` axis,
@@ -60,6 +73,10 @@ export const metadata: Metadata = {
   },
 };
 
+/* A switch that is on is an empty attribute, and one that is off is no
+   attribute at all, so a stylesheet tests for it with `html[data-...]`. */
+const on = (flag: boolean) => (flag ? '' : undefined);
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -67,6 +84,21 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${garamond.variable} ${nunito.variable}`}
+      /* The switches of `lib/site/flags.ts` that a stylesheet has to see.
+         Written here, on the server, so the first paint is already the
+         arrangement each switch asks for and nothing rearranges itself once
+         script arrives. */
+      data-phone-body={on(PHONE_BODY)}
+      data-phone-masthead={on(PHONE_BODY && PHONE_MASTHEAD_ART)}
+      data-hero-band={HERO_BAND < 1 ? HERO_BAND : undefined}
+      data-hero-cta={on(HERO_CTA)}
+      data-statement-ring={on(STATEMENT_RING)}
+      data-approach-plate={APPROACH_PLATE}
+      data-spec-figure={SPEC_FIGURE}
+      data-masthead={MASTHEAD_POSTER ? 'poster' : undefined}
+      data-cta-link={on(CTA_HEADLINE_LINK)}
+      data-work-cta={on(WORK_CTA_BAND)}
+      data-form-plate={on(FORM_PLATE)}
     >
       <body>
         <Providers>

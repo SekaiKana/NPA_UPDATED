@@ -1,9 +1,31 @@
 /* =============================================================
-   STATUS ROUTES — 404 and the error boundary
-   Both reuse the subpage masthead; this file only adds the
-   actions beneath the lead and the index that 404 offers as the
-   way back into the site.
+   STATUS ROUTES: 404 and the error boundary
+   Both reuse the subpage masthead and its drawing's slot. This
+   file adds the actions beneath the lead, the index that 404
+   offers as the way back into the site, and the one correction
+   below.
    ============================================================= */
+
+/* Just above the width where the drawing moves over the right of the
+   masthead, the lead of these two routes is a single line long enough to
+   run to within a few pixels of it. It is held to a shorter measure there,
+   so it sets on two lines and ends well short of the drawing. From 1200px
+   the slot begins far enough right for the full line. The class is doubled
+   so the rule outranks the shell's own measure whichever sheet loads first.
+
+   Where no body will be drawn there is nothing to stay clear of, and the
+   lead has its line back. */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .masthead.masthead :global(.body) { max-width: 30rem; }
+
+  :global(html:is([data-stage='none'], [data-body='off'])) .masthead.masthead :global(.body) {
+    max-width: none;
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1199px) and (prefers-reduced-motion: reduce) {
+  .masthead.masthead :global(.body) { max-width: none; }
+}
 
 .actions {
   display: flex;
@@ -30,6 +52,21 @@
 .actions .action { margin-top: 0; }
 
 .action:hover { color: var(--accent); }
+
+/* On a touch screen the action is one line of small type, about 26px tall,
+   which is less than a thumb needs. Its reach is taken out to 44px above and
+   below the line, and nothing on the page moves for it. The underline is the
+   other pseudo-element, so this one is free. */
+@media (max-width: 999px) {
+  .action { position: relative; }
+
+  .action::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}
 
 .digest {
   display: block;

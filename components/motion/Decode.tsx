@@ -47,7 +47,16 @@ export default function Decode({
 
   useIsomorphicLayoutEffect(() => {
     const el = ref.current;
-    if (!el || reduced) return;
+    if (!el) return;
+    if (reduced) {
+      /* An earlier pass of this effect may have run before the preference was
+         known and replaced the text node React wrote. React's own update on a
+         change of language then goes to a node that is no longer in the page,
+         and the label stays in the old language. Writing it here keeps it
+         right either way. */
+      el.textContent = text;
+      return;
+    }
 
     /* Holds the finished label's width, measured from the real text, while
        the scramble runs through characters of other widths. */

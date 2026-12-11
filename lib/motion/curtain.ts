@@ -36,6 +36,7 @@ function introWillPlay(): boolean {
 
 let covered = introWillPlay();
 const waiting = new Set<Listener>();
+const watching = new Set<(covered: boolean) => void>();
 
 /* Never strand a page behind a curtain that has gone away without saying so.
    The intro's own ceiling is a little over five seconds. */
@@ -61,6 +62,24 @@ export function setCovered(next: boolean) {
     waiting.clear();
     for (const fn of run) fn();
   }
+  for (const listener of Array.from(watching)) listener(next);
+}
+
+/**
+ * Calls `listener` every time the cover goes on or comes off, with the new
+ * state, for as long as it stays subscribed.
+ *
+ * `whenUncovered` is for an entrance, which plays once and is done. This is
+ * for something that outlives pages and has to act on every cover and every
+ * lift: the particle body waits under a cover and gathers as it comes off.
+ * The listener is not called with the state at the time of subscribing; ask
+ * `isCovered()` for that.
+ */
+export function subscribeCovered(listener: (covered: boolean) => void): () => void {
+  watching.add(listener);
+  return () => {
+    watching.delete(listener);
+  };
 }
 
 /**

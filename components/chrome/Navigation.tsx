@@ -23,8 +23,6 @@ const LINKS = [
   { href: '/contact', key: 'nav.contact' },
 ];
 
-const EMAIL = 'sekai.kanamori@npanalytica.com';
-
 /** Matches the breakpoint in Navigation.module.css. */
 const MOBILE = '(max-width: 880px)';
 
@@ -504,15 +502,15 @@ export default function Navigation() {
               ))}
             </ul>
 
+            {/* The row closes the card. An email address used to stand under
+                it; the owner took it out (Dec 2026): the button beside the
+                language switch already leads to the contact page, and the
+                footer carries the address. */}
             <div className={styles.mRow} data-item>
               {langToggle}
               <TransitionLink href="/contact" className={styles.mCta} onClickCapture={close}>
                 {t('nav.cta')}
               </TransitionLink>
-            </div>
-
-            <div className={styles.mFoot} data-item>
-              <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
             </div>
           </div>
         </div>

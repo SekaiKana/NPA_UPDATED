@@ -1,4 +1,4 @@
-import { label } from '../draw';
+import { label, TRACK } from '../draw';
 import { clamp, easeOutCubic, lerp, pad, progress, rng, smoothstep, springOut, TAU } from '../math';
 import type { Formation, Layout, Targets } from '../types';
 import { sortKey } from './shared';
@@ -25,6 +25,12 @@ export class TimelineFormation implements Formation {
   readonly kind = 'shape' as const;
   readonly stiffness = 130;
   readonly damping = 0.66;
+  /* The cursor does not part this shot. Everywhere else a parted drawing
+     heals and reads as play; here the points are columns on an axis, and two
+     of them bowed out round the pointer read as a fault in the data. */
+  readonly repel = 0;
+  /** The middle of the fortnight. The playhead itself would drag the axis off the frame. */
+  readonly focus = { x: 0, y: 0 };
 
   private L!: Layout;
   private x0 = 0;
@@ -50,9 +56,15 @@ export class TimelineFormation implements Formation {
 
     this.x0 = portrait ? P * 1.2 : P * 2;
     this.x1 = W - (portrait ? P * 1.2 : P * 2);
-    this.axisY = portrait ? L.band.bottom - 30 : H * 0.6;
-    this.colTop = portrait ? H * 0.25 : H * 0.18;
+    /* On a storyboard card the axis stands higher, so the week names under it
+       stay clear of the counter in the corner; and the columns start low
+       enough for the deploy flag over them to stay inside the card. Neither
+       changes anything on a live frame. */
+    this.axisY = portrait ? L.band.bottom - 30 : L.band.bottom - H * (L.bare ? 0.12 : 0.05);
+    this.colTop = portrait ? H * 0.25 : Math.max(H * 0.18, 27 + L.hero + 17 * L.unit);
     this.dayW = (this.x1 - this.x0) / DAYS;
+    this.focus.x = (this.x0 + this.x1) / 2;
+    this.focus.y = (this.colTop + this.axisY) / 2;
 
     // A gentle build over the fortnight, with the unevenness real days have.
     const heights = Array.from({ length: DAYS }, (_, d) =>
@@ -60,9 +72,16 @@ export class TimelineFormation implements Formation {
     );
     const sumH = heights.reduce((a, b) => a + b, 0);
     const colH = this.axisY - 10 - this.colTop;
-    const budget = Math.floor((N - 1) * 0.74);
+    // Nearly all of the population goes into the columns: what is left over is only dust.
+    const budget = Math.floor((N - 1) * 0.88);
 
-    let cols = portrait ? 2 : this.dayW > 64 ? 4 : 3;
+    /* Each day is a block of points as wide as the budget can make it while
+       its pitch stays even: about three fifths of the day, the rest left as
+       air between one day and the next. A column three points wide was a
+       tally mark; nine wide it has the weight of a bar. */
+    const fill = portrait ? 0.5 : 0.6;
+    let cols = Math.round(Math.sqrt((fill * this.dayW * budget) / (sumH * colH)));
+    cols = Math.max(2, Math.min(portrait ? 5 : 10, cols));
     let g = Math.max(3.4, (cols * sumH * colH) / budget);
     if (cols * g > this.dayW * 0.72) {
       cols = Math.max(2, Math.floor((this.dayW * 0.72) / g));
@@ -141,10 +160,13 @@ export class TimelineFormation implements Formation {
 
       /* Unbuilt work hangs as a haze over the day it belongs to, loose enough
          to read as not yet decided, and never behind the playhead: the part
-         of today still to do waits just ahead of it. */
+         of today still to do waits just ahead of it. It keeps to its own
+         day's width, so the days to come stand as soft columns. Spread wider
+         the hazes ran together, and for the first third of the shot the work
+         ahead was one flat field of grey static. */
       const dayX = this.x0 + (this.day[i] + 0.5) * this.dayW;
       const hx = Math.max(
-        dayX + (this.su[i] - 0.5) * this.dayW * 1.7 + Math.sin(t * 0.5 + ph) * 6,
+        dayX + (this.su[i] - 0.5) * this.dayW * 0.62 + Math.sin(t * 0.5 + ph) * 6,
         xp + 8 + this.su[i] * 26
       );
       const hy =
@@ -154,50 +176,58 @@ export class TimelineFormation implements Formation {
       out.x[i] = lerp(hx, this.fx[i], e);
       out.y[i] = lerp(hy, this.fy[i], e);
       out.r[i] = lerp(0.85, 1.15, b);
-      out.a[i] = lerp(0.26, 0.9, b);
+      out.a[i] = lerp(0.22, 0.9, b);
       out.c[i] = 0;
     }
 
     out.x[0] = xp;
     out.y[0] = this.colTop - 20;
-    out.r[0] = 3.3;
+    out.r[0] = this.L.hero;
     out.a[0] = 1;
     out.c[0] = 1;
   }
 
-  overlay(g: CanvasRenderingContext2D, s: number, _t: number, layer: 0 | 1, vis: number) {
-    const { theme, copy, portrait, W, H, pad: P } = this.L;
+  overlay(
+    g: CanvasRenderingContext2D,
+    s: number,
+    _t: number,
+    layer: 0 | 1,
+    vis: number,
+    notes: number
+  ) {
+    const { theme, copy, portrait, W, H, pad: P, type } = this.L;
     const q = this.head(s);
     const days = q * DAYS;
     const xp = lerp(this.x0, this.x1, q);
+    const face = `600 ${portrait ? type.label - 1 : type.label}px ${theme.label}`;
 
     if (layer === 0) {
-      g.lineWidth = 1;
+      g.lineWidth = 1.25;
       g.strokeStyle = theme.ink;
-      g.globalAlpha = vis * 0.55;
+      g.globalAlpha = vis * 0.72;
       g.beginPath();
       g.moveTo(this.x0 - 6, this.axisY);
       g.lineTo(this.x1 + 6, this.axisY);
       for (let d = 0; d <= DAYS; d += 1) {
         const x = this.x0 + d * this.dayW;
         g.moveTo(x, this.axisY);
-        g.lineTo(x, this.axisY + (d % 7 === 0 ? 9 : 5));
+        g.lineTo(x, this.axisY + (d % 7 === 0 ? 10 : 5));
       }
       g.stroke();
 
       /* Each week named under its seven days: done in ink, this one in
          walnut, the one still to come in grey. */
-      g.font = `600 ${portrait ? 11 : 12}px ${theme.label}`;
+      g.font = face;
       const thisWeek = Math.min(WEEKS - 1, Math.floor(days / 7));
       for (let w = 0; w < WEEKS; w += 1) {
-        g.globalAlpha = vis;
+        g.globalAlpha = notes;
         g.fillStyle = w === thisWeek ? theme.accent : w < thisWeek ? theme.ink : theme.ink3;
         const name = copy.weekOf.replace('{n}', String(w + 1));
-        label(g, name, this.x0 + (w * 7 + 3.5) * this.dayW, this.axisY + 22, 0.2, 'center');
+        const mid = this.x0 + (w * 7 + 3.5) * this.dayW;
+        label(g, name, mid, this.axisY + 10 + type.label, TRACK, 'center');
       }
 
       // Deploy flag at the end of the first-version window.
-      g.font = `600 ${portrait ? 11 : 12}px ${theme.label}`;
       DEPLOY_DAYS.forEach((w, k) => {
         /* The last flag has to go up inside the fortnight, not at its edge:
            the playhead stops at day 14, so a flag triggered there would only
@@ -206,22 +236,25 @@ export class TimelineFormation implements Formation {
         const pop = springOut(progress(from, from + 0.58, days), 0.4, 1.4);
         if (pop <= 0) return;
         const x = this.x0 + w * this.dayW;
-        const top = this.colTop - 34;
+        // Clear of the walnut point's ring, which ends the shot standing on this pole.
+        const top = this.colTop - 20 - (this.L.hero + 17 * this.L.unit);
         g.strokeStyle = theme.accent;
         g.fillStyle = theme.accent;
+        g.lineWidth = 1.5;
         g.globalAlpha = vis;
         g.beginPath();
         g.moveTo(x, this.axisY);
         g.lineTo(x, lerp(this.axisY, top, pop));
         g.stroke();
         g.beginPath();
-        g.arc(x, lerp(this.axisY, top, pop), 2.2, 0, TAU);
+        g.arc(x, lerp(this.axisY, top, pop), 3, 0, TAU);
         g.fill();
         const text =
           w === DAYS
             ? `${copy.deploy} ${pad(k + 1)} / ${copy.mvp}`
             : `${copy.deploy} ${pad(k + 1)}`;
-        label(g, text, x - 8, top + 4, 0.2, 'right', clamp(pop * 1.3));
+        g.globalAlpha = notes;
+        label(g, text, x - 10, top + 5, TRACK, 'right', clamp(pop * 1.3));
       });
       g.globalAlpha = 1;
       return;
@@ -230,36 +263,42 @@ export class TimelineFormation implements Formation {
     /* ---- The playhead and the day counter ---- */
     g.strokeStyle = theme.accent;
     g.fillStyle = theme.accent;
-    g.lineWidth = 1;
+    g.lineWidth = 1.5;
     g.globalAlpha = vis;
     g.beginPath();
     g.moveTo(xp, this.colTop - 20);
     g.lineTo(xp, this.axisY + 6);
     g.stroke();
     g.beginPath();
-    g.moveTo(xp - 4, this.axisY + 7);
-    g.lineTo(xp + 4, this.axisY + 7);
+    g.moveTo(xp - 5, this.axisY + 9);
+    g.lineTo(xp + 5, this.axisY + 9);
     g.lineTo(xp, this.axisY + 1);
     g.closePath();
     g.fill();
 
+    if (notes < 0.01) {
+      g.globalAlpha = 1;
+      return;
+    }
     const weeks = days / 7;
     const whole = Math.min(WEEKS, Math.floor(weeks) + 1);
 
     /* On a tall frame there is no free corner for a large counter, so the
        week rides on the playhead instead. */
     if (portrait) {
-      g.font = `600 11px ${theme.label}`;
+      g.font = face;
+      g.globalAlpha = notes;
       const text = `${copy.week} ${pad(whole)}/${pad(WEEKS)}`;
       const right = xp > W * 0.6;
-      label(g, text, xp + (right ? -10 : 10), this.colTop - 17, 0.2, right ? 'right' : 'left');
+      const reach = this.L.hero + 12;
+      label(g, text, xp + (right ? -reach : reach), this.colTop - 16, TRACK, right ? 'right' : 'left');
       g.globalAlpha = 1;
       return;
     }
 
     /* The counter rolls, like an odometer, over the last half day of each
        week on the two-week first-version window. */
-    const size = clamp(H * 0.15, 48, 140);
+    const size = clamp(H * 0.15, 48 * this.L.unit, 140);
     const roll = whole < WEEKS ? smoothstep(6.45 / 7, 1, weeks - Math.floor(weeks)) : 0;
     const now = pad(whole);
     const next = pad(Math.min(WEEKS, whole + 1));
@@ -279,7 +318,7 @@ export class TimelineFormation implements Formation {
       g.beginPath();
       g.rect(cx - cell, base - size * 0.9, cell * 2, size * 1.12);
       g.clip();
-      g.globalAlpha = vis;
+      g.globalAlpha = notes;
       if (changing) {
         g.fillText(now[k], cx, base - roll * lineH);
         g.fillText(next[k], cx, base + (1 - roll) * lineH);
@@ -290,10 +329,17 @@ export class TimelineFormation implements Formation {
     }
     g.textAlign = 'left';
 
-    g.font = `600 12px ${theme.label}`;
-    g.fillStyle = theme.ink3;
-    g.globalAlpha = vis;
-    label(g, `${copy.week} / ${pad(WEEKS)}`, right, base - size * 0.92, 0.2, 'right');
+    /* The counter's own label, where there is a clear line for it: two of
+       its own lines under the week names. On the smallest cards it would
+       stand on their line or just under it, "Week 2" over "Week / 02" over
+       "02", and the digits are left to speak for themselves. */
+    const labelY = base - size * 0.92;
+    if (labelY >= this.axisY + 10 + type.label * 3.2) {
+      g.font = `600 ${type.label}px ${theme.label}`;
+      g.fillStyle = theme.ink3;
+      g.globalAlpha = notes;
+      label(g, `${copy.week} / ${pad(WEEKS)}`, right, labelY, TRACK, 'right');
+    }
     g.globalAlpha = 1;
   }
 }

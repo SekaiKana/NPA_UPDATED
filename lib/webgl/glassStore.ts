@@ -2,9 +2,9 @@
  * Registry linking DOM glass panels to their WebGL counterparts.
  *
  * A module-level store rather than React context on purpose: the Stage lives
- * inside an R3F <Canvas>, which is a separate reconciler root, so context from
- * the DOM tree does not reach it. A plain store crosses that boundary without
- * a context bridge.
+ * inside an R3F <Canvas>, which is a separate reconciler root, and a plain
+ * store crosses that boundary without anything having to re-render to carry
+ * it across.
  *
  * Rects are read imperatively inside the render loop rather than pushed
  * through React state — they change on every scroll frame, and re-rendering
@@ -103,43 +103,4 @@ export function subscribeGlassEnabled(listener: Listener): () => void {
 
 export function isGlassEnabled(): boolean {
   return glassEnabled;
-}
-
-/* ---------------------------------------------------------------------------
- * The hero schematic.
- *
- * A page declares that it wants the 3D hero by mounting <HeroField/>, which
- * registers the DOM element the scene should centre itself on. Same principle
- * as the glass panels: layout stays in CSS, WebGL follows.
- * ------------------------------------------------------------------------ */
-
-let heroElement: HTMLElement | null = null;
-const heroListeners = new Set<Listener>();
-let heroVersion = 0;
-
-function emitHero() {
-  heroVersion += 1;
-  for (const listener of heroListeners) listener();
-}
-
-export function registerHeroField(element: HTMLElement): () => void {
-  heroElement = element;
-  emitHero();
-  return () => {
-    if (heroElement === element) heroElement = null;
-    emitHero();
-  };
-}
-
-export function subscribeHeroField(listener: Listener): () => void {
-  heroListeners.add(listener);
-  return () => heroListeners.delete(listener);
-}
-
-export function getHeroFieldVersion(): number {
-  return heroVersion;
-}
-
-export function getHeroFieldElement(): HTMLElement | null {
-  return heroElement;
 }

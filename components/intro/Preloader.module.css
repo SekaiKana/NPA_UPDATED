@@ -5,28 +5,32 @@
   background: var(--ground);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   padding: var(--gutter);
   padding-top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
   padding-bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
   cursor: pointer;
 }
 
-/* Four hairlines drawing themselves across the field — the blueprint being
-   laid down before anything is built on it. */
+/* Four hairlines drawing themselves across the field: the blueprint being
+   laid down before anything is built on it.
+
+   The block is in flow and takes whatever height is left above the wordmark,
+   and the four rules share that height evenly. They used to be laid over the
+   whole sheet at a spacing of their own, and the last of them ran through the
+   name like a strikethrough. Now none can reach it at any size of window.
+   Taking the free height is also what keeps the wordmark and the count at the
+   foot of the sheet. */
 .grid {
-  position: absolute;
-  inset: 0;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 18vh;
-  padding-inline: var(--gutter);
-  pointer-events: none;
+  justify-content: space-evenly;
 }
 
 .line {
   display: block;
+  flex: none;
   height: 1px;
   width: 100%;
   background: var(--rule);
@@ -79,8 +83,4 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--ink-3);
-}
-
-@media (max-width: 640px) {
-  .grid { gap: 12vh; }
 }

@@ -1,0 +1,19 @@
+/* A slot for the particle body. The body is drawn on the shared canvas behind
+   the page and takes its place and its size from this element's rect, so the
+   rules a page gives its slot are the only place the drawing is composed.
+
+   By default the slot fills its nearest positioned ancestor. That default is
+   written inside `:where()`, which weighs nothing, so the class a caller
+   passes always wins, whichever of the two stylesheets happens to load
+   first. */
+:where(.slot) {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* It is a measurement, not a thing on the page: empty, and never in the way
+   of a click on whatever it overlaps. */
+.slot {
+  pointer-events: none;
+}

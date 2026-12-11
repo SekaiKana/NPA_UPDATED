@@ -27,12 +27,23 @@ export interface GlassPanelOptions {
  * element also registers itself so GlassLayer can draw real refraction behind
  * it; otherwise it falls back to `backdrop-filter`, which refracts nothing but
  * still reads as glass.
+ *
+ * `frost` asks for the `backdrop-filter` treatment whether or not the Stage is
+ * live, and keeps the panel out of the WebGL layer altogether. The refraction
+ * is drawn from the field alone: the grains of the particle body stop dead at
+ * a refracted panel's edge, and a ball of the spray crosses it as a hard disc
+ * under the milk. A frosted panel blurs everything that is really behind it,
+ * so both pass under it as soft shapes and the copy on it keeps its contrast.
+ * It is for a plate that lies in their path, with the heavier milk (`tint`)
+ * such a plate takes: at that strength the refraction would hardly show
+ * anyway.
  */
 export function useGlassPanel<T extends HTMLElement>({
   shape = 'rounded',
   radius = 20,
   tint = 0.62,
-}: GlassPanelOptions = {}) {
+  frost = false,
+}: GlassPanelOptions & { frost?: boolean } = {}) {
   const ref = useRef<T>(null);
 
   const webglGlass = useSyncExternalStore(
@@ -40,9 +51,10 @@ export function useGlassPanel<T extends HTMLElement>({
     isGlassEnabled,
     () => false
   );
+  const refracted = webglGlass && !frost;
 
   useEffect(() => {
-    if (!webglGlass || !ref.current) return;
+    if (!refracted || !ref.current) return;
     /* The WebGL quad stays near-clear and contributes refraction, dispersion
        and rim light only; the white plate above it does all the milking.
        Tinting in both places would compound into opacity. */
@@ -51,13 +63,15 @@ export function useGlassPanel<T extends HTMLElement>({
       shape,
       tint: WEBGL_GLASS_TINT,
     });
-  }, [webglGlass, radius, shape]);
+  }, [refracted, radius, shape]);
 
   return {
     ref,
-    'data-glass': webglGlass ? 'webgl' : 'css',
+    'data-glass': refracted ? 'webgl' : 'css',
     style: {
       borderRadius: shape === 'pill' ? 999 : radius,
+      /* The plate's milk follows `tint` in both treatments: the stylesheet
+         reads it for the plate whichever one draws what is behind it. */
       '--glass-milk': tint,
     } as CSSProperties,
   };

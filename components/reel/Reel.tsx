@@ -12,10 +12,11 @@ import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { gsap, SplitText } from '@/lib/motion/gsap';
-import { ReelEngine } from '@/lib/reel/engine';
+import { isPortrait, ReelEngine } from '@/lib/reel/engine';
 import { clamp, easeInOutCubic } from '@/lib/reel/math';
-import { activeShot, LAND, RANGES, SHOTS } from '@/lib/reel/shots';
+import { activeShot, LAND, RANGES, SHOTS, type ShotKey } from '@/lib/reel/shots';
 import type { ReelCopy, ReelTheme } from '@/lib/reel/types';
+import { REEL_CUT_STREAK, REEL_HOLD_READOUTS } from '@/lib/site/flags';
 import styles from './Reel.module.css';
 
 /* True only once the client has taken over from the server HTML. The server
@@ -31,11 +32,55 @@ const useHydrated = () =>
    Mirrored in Reel.module.css, which hides the server HTML before hydration. */
 const PHONE = '(max-width: 720px), (pointer: coarse) and (max-height: 500px)';
 
+/* The shots whose drawing stands beside the caption rather than above it.
+   The architecture and the interface keep their caption to a narrower column,
+   which the engine composes against (`caption` in its layout). The mark is
+   not one of them: it is centred in the frame over its caption, which keeps
+   the full column and is reported with the others that sit under the art.
+   Named by key, so the running order can change without these following the
+   wrong shot. */
+const NARROW: ShotKey[] = ['architecture', 'build'];
+const BESIDE: ShotKey[] = NARROW;
+
+/* How long a cursor that has stopped goes on parting the drawing, and then
+   how long it takes to let go, ms. */
+const POINTER_HOLD = 600;
+const POINTER_FADE = 800;
+
+/** How long the frame may go on changing size before the drawing is re-fitted to it, ms. */
+const REFIT_EVERY = 150;
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** Caption titles mark their accent phrase with asterisks, as `*this*`. */
+/* The particles that belong to the phrase before them. */
+const PARTICLES = 'をのにがはでとへも';
+
+/**
+ * Caption titles mark their accent phrase with asterisks, as `*this*`.
+ *
+ * In Japanese the phrase is usually followed by a particle, which belongs to
+ * it: システム構成を, not システム構成 and then を. The accent's element
+ * boundary was the one place the title's line splitter could break, so the
+ * second line opened on the particle. The two are kept together and the line
+ * breaks after them.
+ */
 function accent(text: string): ReactNode {
-  return text.split('*').map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
+  const parts = text.split('*');
+  return parts.map((part, i) => {
+    if (i % 2 === 0) {
+      // A leading particle was set with the accent phrase before it.
+      const taken = i > 0 && part !== '' && PARTICLES.includes(part[0]);
+      return taken ? part.slice(1) : part;
+    }
+    const next = parts[i + 1] ?? '';
+    if (next === '' || !PARTICLES.includes(next[0])) return <em key={i}>{part}</em>;
+    return (
+      <span key={i} className={styles.keep}>
+        <em>{part}</em>
+        {next[0]}
+      </span>
+    );
+  });
 }
 
 interface Shot {
@@ -106,7 +151,7 @@ export default function Reel() {
 
   return (
     <section className={styles.reel} id="process" data-mode={live ? 'live' : 'still'}>
-      <div className="shell">
+      <div className={`shell ${styles.head}`}>
         <SectionHead
           label={t('reel.label')}
           title={t('reel.title')}
@@ -154,6 +199,10 @@ function LiveReel({
   const shotNameRef = useRef<HTMLSpanElement>(null);
 
   const engineRef = useRef<ReelEngine | null>(null);
+  /** The canvas's words in the language now showing, for an engine built after the first. */
+  const copyRef = useRef(copy);
+  /** Asks the frame loop's side to re-fit the drawing; set while the engine lives. */
+  const fitRef = useRef<(() => void) | null>(null);
   /** Which caption is up. Shared by the frame loop and the caption setup. */
   const shownRef = useRef(0);
   const namesRef = useRef<string[]>([]);
@@ -176,14 +225,29 @@ function LiveReel({
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const lowPower = coarse || (navigator.hardwareConcurrency ?? 4) <= 4;
-    const area = frame.clientWidth * frame.clientHeight;
-    const particles = Math.round(
-      clamp(area / 800, lowPower ? 420 : 640, lowPower ? 900 : 1700)
-    );
+    /* One point to every 260 square px of frame, which is the grain the
+       storyboard's stills have always been drawn at. At a third of that the
+       live reel was the sparser of the two. `thrift` is the share of that the
+       machine has shown it can draw in time (see the frame loop). */
+    let thrift = 1;
+    const count = () => {
+      const area = frame.clientWidth * frame.clientHeight;
+      const full = clamp(area / 260, lowPower ? 700 : 1200, lowPower ? 1600 : 5200);
+      return Math.round(full * thrift);
+    };
+
+    const build = (particles: number) =>
+      new ReelEngine(canvas, {
+        particles,
+        theme: readTheme(frame),
+        copy: copyRef.current,
+        cutStreak: REEL_CUT_STREAK,
+        holdReadouts: REEL_HOLD_READOUTS,
+      });
 
     let engine: ReelEngine;
     try {
-      engine = new ReelEngine(canvas, { particles, theme: readTheme(frame), copy });
+      engine = build(count());
     } catch {
       return;
     }
@@ -196,13 +260,91 @@ function LiveReel({
     };
 
     const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
-    engine.resize(frame.clientWidth, frame.clientHeight, dpr());
+
+    /* Fits the engine to the frame and to the captions as the page has set
+       them. It is told where the captions begin, px from the frame's top:
+       the ones under the art, which its art band ends just above, so the
+       picture fills the room the caption actually leaves (a one-line
+       Japanese title leaves a good deal more than a two-line Latin one); and
+       the ones a drawing stands beside, whose corner it keeps clear. On a
+       tall frame every caption runs the full width under its drawing. */
+    const seat = (target: ReelEngine) => {
+      const tall = isPortrait(frame.clientWidth, frame.clientHeight);
+      const from = frame.getBoundingClientRect().top;
+      let under = Infinity;
+      let beside = Infinity;
+      frame.querySelectorAll<HTMLElement>('[data-caption]').forEach((item) => {
+        const top = item.getBoundingClientRect().top - from;
+        if (!tall && item.dataset.beside !== undefined) beside = Math.min(beside, top);
+        else under = Math.min(under, top);
+      });
+      target.resize(
+        frame.clientWidth,
+        frame.clientHeight,
+        dpr(),
+        Number.isFinite(under) ? under : null,
+        Number.isFinite(beside) ? beside : null
+      );
+    };
+
+    /* A fresh engine where the present one stands, on the shot the scroll is
+       at. For a population that no longer suits the frame. */
+    const rebuild = () => {
+      let next: ReelEngine;
+      try {
+        next = build(count());
+      } catch {
+        return;
+      }
+      engine = next;
+      engineRef.current = next;
+      seat(engine);
+      engine.seek(progressOf());
+    };
+
+    /* Fits the drawing to the frame and its caption as they now are. The
+       population was sized for the frame the reel was built in; a window
+       dragged to a very different size gets a new one, or a small frame is
+       left packed with a large frame's points and a large one sparse. */
+    const fit = () => {
+      if (Math.abs(count() - engine.N) > engine.N * 0.2) rebuild();
+      else seat(engine);
+    };
+    fit();
     engine.seek(progressOf());
     shownRef.current = activeShot(engine.playhead);
 
-    const ro = new ResizeObserver(() => {
-      engine.resize(frame.clientWidth, frame.clientHeight, dpr());
-    });
+    /* A change of size re-lays every formation and restarts the simulation,
+       which at this population is most of a frame's work, and a window being
+       dragged reports a new size on every tick. So it is done at intervals
+       while that lasts, and not at all while the reel is out of sight: the
+       size is taken up on the way back in. A caption that has only been
+       re-set (another language, the webfont landing) is cheap and is taken
+       up at once. */
+    let running = false;
+    let stale = false;
+    let refit = 0;
+    const onSize = () => {
+      if (!running) {
+        stale = true;
+        return;
+      }
+      const sized =
+        Math.round(frame.clientWidth) !== engine.width ||
+        Math.round(frame.clientHeight) !== engine.height;
+      if (!sized) {
+        fit();
+        return;
+      }
+      if (refit) return;
+      refit = window.setTimeout(() => {
+        refit = 0;
+        fit();
+      }, REFIT_EVERY);
+    };
+    fitRef.current = onSize;
+
+    const ro = new ResizeObserver(onSize);
     ro.observe(frame);
 
     let alive = true;
@@ -211,12 +353,20 @@ function LiveReel({
       if (alive) engine.setTheme(readTheme(frame));
     });
 
-    /* ---- Pointer ---- */
+    /* ---- Pointer ----
+       The cursor parts the drawing while it is being moved, and for a moment
+       after. Left lying on the frame it lets go: that is where it is for the
+       whole of a wheel scroll, and at rest it used to hold a hole open in
+       every shot, splitting the released stream in two for one. Some browsers
+       report a move when the page scrolls under a still cursor, so only a
+       change of position counts as one. */
     let pointerX = -1e4;
     let pointerY = -1e4;
     let pointerIn = false;
+    let movedAt = -1e9;
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
+      if (e.clientX !== pointerX || e.clientY !== pointerY) movedAt = performance.now();
       pointerX = e.clientX;
       pointerY = e.clientY;
       pointerIn = true;
@@ -306,16 +456,50 @@ function LiveReel({
     };
 
     /* ---- The frame ---- */
+    /* A machine that cannot draw the reel in time gets fewer points, not a
+       slow reel. What is timed is the reel's own work in a frame, not the gap
+       between frames: a browser saving power, or a display that refreshes
+       thirty times a second, spaces its frames twice as far apart on the
+       fastest machine there is. When that work has averaged more than
+       `BUDGET` ms over a whole window, which is more of a sixtieth of a
+       second than the rest of the page can spare it, the population is cut
+       to three fifths, twice at most. The first frames after a start are not
+       judged; they have the cost of starting in them. */
+    const WINDOW = 90;
+    const BUDGET = 6;
+    let judged = -WINDOW / 2;
+    let spent = 0;
+    let cuts = 0;
+    const govern = (workMs: number) => {
+      judged += 1;
+      if (judged <= 0) return;
+      spent += workMs;
+      if (judged < WINDOW) return;
+      const mean = spent / WINDOW;
+      judged = -WINDOW / 2;
+      spent = 0;
+      if (mean > BUDGET && cuts < 2 && engine.N > 1600) {
+        cuts += 1;
+        thrift *= 0.6;
+        rebuild();
+      }
+    };
+
     const tick = (_time: number, deltaMs: number) => {
+      /* Read before the clock starts: a layout left pending by some other
+         part of the page is not the reel's work. */
       const fr = frame.getBoundingClientRect();
+      const began = performance.now();
       const inside =
         pointerIn &&
         pointerX >= fr.left &&
         pointerX <= fr.right &&
         pointerY >= fr.top &&
         pointerY <= fr.bottom;
-      engine.setPointer(pointerX - fr.left, pointerY - fr.top, inside);
+      const hold = clamp(1 - (began - movedAt - POINTER_HOLD) / POINTER_FADE);
+      engine.setPointer(pointerX - fr.left, pointerY - fr.top, inside, hold);
       engine.update(deltaMs / 1000, progressOf());
+      govern(performance.now() - began);
 
       const p = engine.playhead;
       scrub.style.setProperty('--p', p.toFixed(4));
@@ -349,11 +533,16 @@ function LiveReel({
        sight. The loop was paused, so the playhead is wherever the visitor left
        it; arriving from below, that is the first shot, and resuming from there
        fast-forwarded through all six cuts in front of them. */
-    let running = false;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !running) {
           running = true;
+          judged = -WINDOW / 2;
+          spent = 0;
+          if (stale) {
+            stale = false;
+            fit();
+          }
           engine.seek(progressOf());
           const index = activeShot(engine.playhead);
           if (index !== shownRef.current) jump(index);
@@ -372,6 +561,8 @@ function LiveReel({
       io.disconnect();
       if (running) gsap.ticker.remove(tick);
       ro.disconnect();
+      window.clearTimeout(refit);
+      fitRef.current = null;
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       gsap.killTweensOf([shotNoRef.current, shotNameRef.current]);
@@ -384,6 +575,7 @@ function LiveReel({
   /* ---- Per language: the canvas's words, the HUD, and the caption split ---- */
   useIsomorphicLayoutEffect(() => {
     namesRef.current = shots.map((s) => s.name);
+    copyRef.current = copy;
     engineRef.current?.setCopy(copy);
     const name = shotNameRef.current;
     if (name) {
@@ -437,7 +629,15 @@ function LiveReel({
       capsRef.current = { items, parts, meta };
     }, list);
 
+    /* The captions' own size is what the art is composed against, and it
+       changes with the language, when the webfont lands, and when the
+       document's language attribute catches up with the text. Each of those
+       re-fits the drawing. */
+    const watch = new ResizeObserver(() => fitRef.current?.());
+    items.forEach((item) => watch.observe(item));
+
     return () => {
+      watch.disconnect();
       /* The cut tweens are started from the frame loop, outside this context,
          so reverting it does not stop them. */
       const caps = capsRef.current;
@@ -504,7 +704,12 @@ function LiveReel({
               <li
                 key={`${lang}-${shot.key}`}
                 data-caption={i}
-                className={`${styles.caption} ${i === SHOTS.length - 1 ? styles.captionEnd : ''}`}
+                data-beside={BESIDE.includes(SHOTS[i].key) ? '' : undefined}
+                className={
+                  NARROW.includes(SHOTS[i].key)
+                    ? `${styles.caption} ${styles.captionBeside}`
+                    : styles.caption
+                }
               >
                 <span className={styles.capIndex} data-meta="">
                   {pad2(i + 1)} <span className={styles.capName}>{shot.name}</span>
@@ -590,6 +795,9 @@ function Storyboard({
             particles: clamp((w * h) / 260, 380, 900),
             theme,
             copy,
+            // A card's caption is set under it, not in it.
+            bare: true,
+            holdReadouts: REEL_HOLD_READOUTS,
           });
           engine.resize(w, h, Math.min(window.devicePixelRatio || 1, 2));
           engine.still(i, STILL_AT[i]);

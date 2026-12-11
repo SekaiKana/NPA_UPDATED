@@ -18,7 +18,12 @@
   /* ---- Ink ---- (ratios measured against --ground) */
   --ink: #121212;      /* 13.8:1 */
   --ink-2: #4a4a45;    /*  6.6:1  body */
-  --ink-3: #59594f;    /*  4.7:1  meta — AA, do not lighten */
+  /* Meta. 5.5:1 on the token, which is more than AA asks, and on purpose:
+     the field behind the page darkens the ground, and against the page as it
+     is really composited this measures 4.5:1 to 4.8:1, depending on where
+     the field is darkest. The value before it (#59594f) measured 3.9:1 to
+     4.1:1 in the same places. Do not lighten. */
+  --ink-3: #4f4f47;
 
   /* ---- Signal ----
      Exactly one accent — walnut brown, the house colour — used
@@ -30,8 +35,14 @@
      without adopting the .invert token block reach for this directly. */
   --accent-tint: #c9a37a;
 
-  /* ---- Structure ---- */
-  --rule: rgba(18, 18, 18, 0.16);
+  /* ---- Structure ----
+     `--rule` is every ordinary hairline. At 0.16 it measured 1.4:1 against
+     the page, and the lines that structure every page were the faintest
+     thing on it. `--rule-primary` is for a line that is a boundary: the
+     first and last rule of a list, and the underline of an input, which has
+     to read as the edge of a control (3.5:1 on the page as composited). */
+  --rule: rgba(18, 18, 18, 0.24);
+  --rule-primary: rgba(18, 18, 18, 0.55);
   --rule-strong: rgba(18, 18, 18, 0.32);
   --rule-faint: rgba(18, 18, 18, 0.08);
 
@@ -78,9 +89,9 @@
   /* ---- Springs ----
      Sampled from a real damped spring rather than eyeballed as a bezier: a
      bezier can only overshoot once and then settle, where these cross the
-     target and ring back the way the hero cluster does. That is the point of
-     having them — the row interactions and the physics in the canvas should
-     read as the same hand.
+     target and ring back before they come to rest. That is the point of
+     having them: a part that answers the cursor should settle like a thing
+     with weight, not arrive like a slide.
 
      Declared here as beziers and upgraded to the sampled curves in the
      @supports block below. Not as two declarations of the same property with
@@ -246,6 +257,10 @@ html.lenis, html.lenis body { height: auto; }
 
 .d-xl { font-size: clamp(3.5rem, 11vw, 11rem); }
 .d-lg { font-size: clamp(2.75rem, 7vw, 6rem); }
+/* A section's heading. It stands over rows whose titles are `.d-md`, so it
+   has to be a clear step above them, and under a page title at `.d-lg`. It
+   sits between the two and takes a leading between theirs. */
+.d-head { font-size: clamp(2.25rem, 5.4vw, 4.875rem); line-height: 1.04; }
 .d-md { font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.06; }
 /* Small display gains weight rather than losing it: at 1.4rem the 500
    hairlines start to break up. */
@@ -254,6 +269,17 @@ html.lenis, html.lenis body { height: auto; }
   line-height: 1.14;
   font-weight: 600;
   letter-spacing: -0.008em;
+}
+
+/* The heading's Japanese twin. Kana and kanji fill the whole em box where
+   Garamond's lower case fills about half of it, so the same number reads a
+   step larger in Mincho: it is set at 0.85 of the Latin size, the ratio the
+   process reel's titles use. The leading opens to 1.2 because a heading
+   rises inside a reveal mask one line box tall, and at the Latin leading
+   that mask shaves the tops of the glyphs. */
+html[lang='ja'] .d-head {
+  font-size: clamp(1.9rem, 4.6vw, 4.125rem);
+  line-height: 1.2;
 }
 
 /* EB Garamond's italic is a true cursive with its own skeleton, not a slant.
@@ -335,7 +361,8 @@ html[lang='ja'] body {
   --ink: #f0efec;
   --ink-2: #a8a7a1;
   --ink-3: #8b8a84;
-  --rule: rgba(240, 239, 236, 0.18);
+  --rule: rgba(240, 239, 236, 0.24);
+  --rule-primary: rgba(240, 239, 236, 0.5);
   --rule-faint: rgba(240, 239, 236, 0.09);
   --rule-strong: rgba(240, 239, 236, 0.36);
   /* The brown's tint, so the accent stays the same hue across the flip. */
@@ -347,13 +374,50 @@ html[lang='ja'] body {
   color: var(--ink);
 }
 
-/* Takes the inverted palette but NOT the ink ground.
-   For sections whose dark ground is drawn in WebGL on the shared canvas,
-   which sits behind the page: an opaque background here would bury it. The
-   `.invert` class is kept so the navigation's observer still flips the bar.
-   Two classes deep so it outranks `.invert`'s own background. */
-.invert.invert-stage {
+/* An ink section always paints its own ground, and for a visitor without the
+   canvas that is the whole of it.
+
+   The shared canvas sits behind the page, so a section the particle body is
+   drawn on has to let the canvas show through. It may do that only when two
+   things are both true. The Stage is running: StageMount writes `data-stage`
+   on <html> once it knows. And a plate of the same ink has been placed under
+   the canvas for this section: GroundPlates writes `data-ground-plate` on
+   the section once the plate is in position. Then the section steps aside,
+   and what shows is the same ink one layer down with the canvas drawn over
+   it.
+
+   So a section can never be see-through without ink under it. It used to be
+   possible: the hero carried a class that cleared its background and left
+   the dark ground to the canvas, which put its light headline on the bone
+   page until the canvas arrived, and for good under reduced motion. */
+html:is([data-stage='high'], [data-stage='low']) .invert[data-ground-plate] {
   background: transparent;
+}
+
+/* =============================================================
+   PARTICLE SLOTS
+   The particle body is drawn on the shared canvas, in slots that
+   pages lay out for it (components/particles/ParticleAnchor.tsx).
+   Most slots are laid over something and take no room. One that
+   is a block in the flow of the page says so with `data-inflow`,
+   and is taken out wherever no body will ever be drawn in it:
+   under reduced motion, where the Stage does not mount, and where
+   StageMount or the body has reported that there is no canvas or
+   no body (`data-stage='none'`, `data-body='off'`). A page without
+   the body must not carry an empty block where its drawing would
+   have been.
+
+   Important, like the reduced-motion rules below and for the same
+   reason: a page class of any weight may give the slot its box,
+   and none of them may bring the block back.
+   ============================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  [data-particle-slot][data-inflow] { display: none !important; }
+}
+
+html:is([data-stage='none'], [data-body='off']) [data-particle-slot][data-inflow] {
+  display: none !important;
 }
 
 /* =============================================================
@@ -387,15 +451,18 @@ html[lang='ja'] body {
     transform var(--t-mid) var(--ease);
 }
 
+/* The prefixed declaration goes first. Written after the plain one, the
+   build kept only the prefixed line, which Chrome does not read, and a
+   frosted plate blurred nothing there. */
 .glass-card[data-glass='css'],
 .glass-card:not([data-glass]) {
-  backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
 }
 
 .glass-card[data-glass='webgl'] {
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .invert .glass-card {
@@ -438,8 +505,14 @@ html[lang='ja'] body {
   will-change: opacity, transform;
 }
 
+/* Shown means the reveal has been handed to GSAP, which promotes what it
+   moves for as long as it moves it. The hint above is only for the wait
+   before that. Left on, it kept every revealed block on a layer of its own
+   for good, and a layer that comes to rest on a fraction of a pixel is
+   resampled: the hairlines inside it were a soft smear three pixels deep. */
 [data-reveal='shown'] {
   opacity: 1;
+  will-change: auto;
 }
 
 /* Per-line display reveals. */

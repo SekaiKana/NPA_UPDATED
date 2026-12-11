@@ -51,10 +51,47 @@
   text-wrap: balance;
 }
 
+/* The Japanese sentence turns at its comma and nowhere else. `ch` is the
+   width of a Latin zero, about half a kanji, so the caps here and below held
+   eight or so characters and the sentence was cut inside its words (シ /
+   ステム, 設計 / から). An `em` cap wide enough for the longer clause, and
+   breaks only at punctuation. Where the ring is drawn its own rules, further
+   down, already do this. */
+:global(html[lang='ja']) .text {
+  max-width: 12.4em;
+  word-break: keep-all;
+}
+
+/* On a phone the longer clause, twelve characters, has to fit the screen for
+   that to hold, so the type is sized to it. */
+@media (max-width: 720px) {
+  :global(html[lang='ja']) .text {
+    font-size: min(clamp(2.75rem, 7vw, 6rem), calc((100vw - 2 * var(--gutter)) / 12.4));
+    line-height: 1.25;
+  }
+}
+
+/* The paragraph's box, which the ring's slot is centred on. */
+.host {
+  position: relative;
+  max-width: 100%;
+}
+
+/* No slot unless the ring is asked for (the rules are at the foot). A slot
+   that is not laid out is never drawn in. */
+.ring, .rest { display: none; }
+
 /* SplitText writes this onto each word; inline-block keeps the per-word
    transform and opacity from collapsing whitespace. */
 .word {
   display: inline-block;
+  will-change: opacity, transform, filter;
+}
+
+/* A whole line, which is what the Japanese sentence resolves by: it has no
+   spaces to make words of. */
+.line {
+  display: block;
   will-change: opacity, transform, filter;
 }
 
@@ -77,7 +114,122 @@
   .label::before, .label::after { width: 1.25rem; }
 }
 
+/* =============================================================
+   THE STATEMENT INSIDE A RING (721px wide and up, 500px high and up)
+   Behind `STATEMENT_RING` (lib/site/flags.ts), which goes against
+   the note on `.text` above: the measure narrows to 13ch so the
+   paragraph sets on about four lines, a block nearly as tall as
+   it is wide, and a ring of the particle drawing goes round it.
+   The band is no longer empty to either side of a narrow column,
+   which is what the wider measure was for. Without the attribute
+   every rule above stands as it was.
+
+   The type is sized from the screen's height as well as its
+   width: the ring is as wide as the paragraph's diagonal and has
+   to fit on the screen with the paragraph in it.
+
+   The slot is a square centred on the paragraph. Its side comes
+   from the paragraph's own box (ScrollStatement.tsx), so the ring
+   clears the words by the same margin at any width.
+
+   Only where the ring will be drawn. Under reduced motion, or
+   where the canvas or the body does not run, there is no ring,
+   and a narrow column with nothing round it is the stranded
+   column the wider measure was brought in to cure: those pages
+   keep the rules above. So does a phone held sideways: the ring
+   is never much under 450px across and that screen is about
+   400px high, so the ring was never whole on it.
+   ============================================================= */
+@media (min-width: 721px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  /* The size is named because the label's lines and the accent rule are
+     held to it below: the ring is sized from the paragraph, and they have
+     to stay inside it with the paragraph. */
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .inner {
+    --statement-size: clamp(2.75rem, min(6.8vw, 10.9svh), 7.75rem);
+    --statement-rule: 5.3;
+  }
+
+  /* Mincho fills the em, so the same footprint is a smaller number, and
+     the sentence sets on two long lines. */
+  :global(html[data-statement-ring][lang='ja']:not([data-stage='none'], [data-body='off'])) .inner {
+    --statement-size: clamp(2rem, min(4vw, 6.4svh), 3.75rem);
+    --statement-rule: 11.5;
+  }
+
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .text {
+    max-width: 13ch;
+    font-size: var(--statement-size);
+  }
+
+  /* The leading opens because two lines of kanji at the Latin leading
+     touch. An `em` cap: `ch` is the width of a Latin zero and slices a
+     Japanese line mid-phrase. */
+  :global(html[data-statement-ring][lang='ja']:not([data-stage='none'], [data-body='off'])) .text {
+    max-width: 12.2em;
+    line-height: 1.25;
+  }
+
+  /* The rule under the paragraph and the lines beside the label keep what
+     they were on a wide screen. On a narrow one the type is smaller and so
+     is the ring, and at their old lengths their ends came within 48px of
+     it, the rule's right through it. Each is capped to a multiple of the
+     type's size that keeps it clear at every size the type can take. */
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .rule {
+    width: min(420px, 60%, calc(var(--statement-size) * var(--statement-rule)));
+  }
+
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .label::before,
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .label::after {
+    width: min(clamp(1.5rem, 6vw, 5rem), calc(var(--statement-size) * 0.9));
+  }
+
+  /* The ring must stay as clear of what the band is closed with as it
+     does of the type. `--ring-reach` is how far the ring stands past the
+     paragraph (ScrollStatement.tsx). Above it are the label and its gap,
+     58px together; below it the gap and the accent rule, 41px; and 56px is
+     kept between the ring and the band's edge. The padding never goes
+     under what it was.
+
+     The rule that closed the band below is not drawn here. The ring
+     closes it, and the section that follows starts straight under this
+     padding (home.module.css takes its own top padding away to match), so
+     the two are one gap apart where they used to be two with a line
+     between. */
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .section {
+    padding-top: max(var(--s-8), calc(var(--ring-reach, 0px) - 2px));
+    padding-bottom: max(var(--s-8), calc(var(--ring-reach, 0px) + 15px));
+    border-bottom-color: transparent;
+  }
+
+  /* Placed with offsets and not a transform, so the box the canvas reads
+     is the box drawn here. */
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .ring {
+    display: block;
+    inset: auto;
+    left: calc(50% - var(--ring-side, 0px) / 2);
+    top: calc(50% - var(--ring-side, 0px) / 2);
+    width: var(--ring-side, 0px);
+    height: var(--ring-side, 0px);
+  }
+}
+
+/* An upright tablet: the hero's drawing is above its headline there, and
+   the way from it to the ring lies across the hero's copy. The slot that
+   stops that journey (ScrollStatement.tsx) is the ring's square, 360px up
+   the page: the ring gathers over the last 360px of scroll before it is in
+   place. */
+@media (min-width: 721px) and (max-width: 1099px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .rest {
+    display: block;
+    inset: auto;
+    left: calc(50% - var(--ring-side, 0px) / 2);
+    top: calc(50% - var(--ring-side, 0px) / 2 - 360px);
+    width: var(--ring-side, 0px);
+    height: var(--ring-side, 0px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .word { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .word, .line { opacity: 1 !important; transform: none !important; filter: none !important; }
   .rule { transform: scaleX(1); }
 }

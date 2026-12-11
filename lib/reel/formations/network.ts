@@ -1,5 +1,5 @@
-import { label, trackedWidth } from '../draw';
-import { bezierPoint, clamp, easeInOutSine, progress, rng, TAU } from '../math';
+import { label, TRACK, trackedWidth } from '../draw';
+import { bezierPoint, clamp, easeInOutSine, progress, rng, smoothstep, TAU } from '../math';
 import type { Formation, Layout, Targets } from '../types';
 import { sortKey } from './shared';
 
@@ -33,6 +33,22 @@ const ROLE_DUST = 3;
 
 const SAMPLES = 16;
 const scratch = { x: 0, y: 0 };
+/** The gap wanted between one point and the next along an edge, px. */
+const ALONG = 4.4;
+/**
+ * How far apart the strands of an edge run, centre to centre, px. Far enough
+ * to read as the two walls of a conduit, with the signals and the walnut
+ * point's route running down the middle. Closer, the strands knit into a
+ * braid, which is heavier and says less.
+ */
+const ACROSS = 4.6;
+/**
+ * How far out from a node an edge's strands have closed up into one line, px.
+ * Two or three edges arriving at a node as two strands each put half a dozen
+ * rows of points within a few px of each other, and they overprinted into a
+ * smudge on the node's busy side. One line each, they taper in.
+ */
+const PINCH = 44;
 
 /**
  * Shot 2: the system that breaks it.
@@ -40,7 +56,10 @@ const scratch = { x: 0, y: 0 };
  * Five layers, from the data a business already has to the interfaces its
  * people will use, joined as a signal-flow diagram. The edges are not lines:
  * they are the same points as everything else in the reel, spaced along each
- * curve and travelling it, so the drawing is visibly carrying something.
+ * curve and travelling it, so the drawing is visibly carrying something. On a
+ * full-size frame there are enough points to run each edge as two strands
+ * side by side and to fill every node with two counter-turning rings of them,
+ * which is where the diagram gets its weight.
  *
  * The walnut point is routed through it by the scroll. Nodes it has passed
  * through take its colour, so by the end of the shot the path a request
@@ -50,6 +69,8 @@ export class NetworkFormation implements Formation {
   readonly kind = 'shape' as const;
   readonly stiffness = 95;
   readonly damping = 0.74;
+  /** The middle of the diagram. */
+  readonly focus = { x: 0, y: 0 };
 
   private L!: Layout;
   private nodes: GraphNode[] = [];
@@ -58,24 +79,33 @@ export class NetworkFormation implements Formation {
   private signals: Path[] = [];
   private layerAnchors: { x: number; y: number }[] = [];
   private ringR = 8;
+  /** How many strands each edge runs as. */
+  private strands = 1;
 
   private role = new Uint8Array(0);
   private ref = new Int32Array(0);
   private u0 = new Float32Array(0);
+  /** Edge points: how far to one side of the curve. Node points: orbit radius, signed by direction. */
+  private off = new Float32Array(0);
   private hx = new Float32Array(0);
   private hy = new Float32Array(0);
 
   layout(L: Layout) {
     this.L = L;
-    const { W, H, N, portrait, pad } = L;
+    const { W, H, N, portrait, pad, unit } = L;
     const random = rng(29);
 
-    const x0 = portrait ? pad * 1.6 : W * 0.45;
+    /* Beside the caption, not above it: the diagram starts just clear of the
+       caption's column and runs most of the frame's height. With no caption
+       to stand beside, it takes the width. */
+    const x0 = portrait ? pad * 1.6 : L.bare ? pad * 2.4 : W * 0.38;
     const x1 = portrait ? W - pad * 1.6 : W - pad * 2.4;
-    const y0 = portrait ? H * 0.15 : H * 0.22;
-    const y1 = portrait ? L.band.bottom - 12 : H * 0.84;
+    const y0 = portrait ? H * 0.15 : H * 0.19;
+    const y1 = portrait ? L.band.bottom - 12 : H * 0.87;
     const counts = [6, 4, 5, 3, 4];
-    this.ringR = Math.max(5, Math.min(9, Math.min(W, H) * 0.011));
+    this.ringR = clamp(Math.min(W, H) * 0.018, 8 * unit, 15);
+    this.focus.x = (x0 + x1) / 2;
+    this.focus.y = (y0 + y1) / 2;
 
     /* ---- Nodes ---- */
     this.nodes = [];
@@ -187,37 +217,64 @@ export class NetworkFormation implements Formation {
     });
 
     /* ---- Slots ---- */
-    type Slot = { role: number; ref: number; u0: number; x: number; y: number };
+    type Slot = { role: number; ref: number; u0: number; off: number; x: number; y: number };
     const slots: Slot[] = [];
-    const nodeOrbit = 5;
+    /* A node holds about an eighth of the population between them: one ring
+       of a few points on a small frame, two rings turning against each other
+       once there are enough to fill them. */
+    const nodeOrbit = Math.round(clamp(((N - 1) * 0.13) / this.nodes.length, 5, 24));
+    const inner = nodeOrbit >= 14 ? Math.round(nodeOrbit * 0.37) : 0;
     const dustCount = Math.floor(N * 0.1);
     const fixed = this.nodes.length * nodeOrbit + this.signals.length + dustCount;
     const edgeBudget = Math.max(0, N - 1 - fixed);
     const totalLen = this.edges.reduce((sum, e) => sum + e.len, 0);
-    const spacing = Math.max(4.2, totalLen / Math.max(1, edgeBudget));
+    /* Edges take everything that is left. Rather than crowd one line until
+       its points touch, a well-stocked frame runs each edge as two or three
+       strands, staggered so the points interleave. */
+    const strands = Math.round(clamp((edgeBudget * ALONG) / Math.max(1, totalLen), 1, 3));
+    this.strands = strands;
+    const spacing = Math.max(3.2, (totalLen * strands) / Math.max(1, edgeBudget));
 
     this.edges.forEach((e, ei) => {
       const count = Math.max(2, Math.floor(e.len / spacing));
-      for (let j = 0; j < count; j += 1) {
-        const u = (j + 0.5) / count;
-        this.edgePoint(ei, u, scratch);
-        slots.push({ role: ROLE_EDGE, ref: ei, u0: u, x: scratch.x, y: scratch.y });
+      for (let k = 0; k < strands; k += 1) {
+        const off = (k - (strands - 1) / 2) * ACROSS;
+        for (let j = 0; j < count; j += 1) {
+          const u = (j + 0.5 + k / strands) / count;
+          this.edgePoint(ei, u % 1, scratch);
+          slots.push({ role: ROLE_EDGE, ref: ei, u0: u % 1, off, x: scratch.x, y: scratch.y });
+        }
       }
     });
     this.nodes.forEach((n, ni) => {
+      const dir = ni % 2 ? 1 : -1;
       for (let j = 0; j < nodeOrbit; j += 1) {
-        slots.push({ role: ROLE_NODE, ref: ni, u0: (j / nodeOrbit) * TAU, x: n.x, y: n.y });
+        const onInner = j < inner;
+        const ring = onInner ? inner : nodeOrbit - inner;
+        const k = onInner ? j : j - inner;
+        const radius = this.ringR * (inner === 0 ? 0.52 : onInner ? 0.4 : 0.74);
+        slots.push({
+          role: ROLE_NODE,
+          ref: ni,
+          u0: (k / ring) * TAU,
+          off: radius * (onInner ? -dir : dir),
+          x: n.x,
+          y: n.y,
+        });
       }
     });
     this.signals.forEach((sig, si) => {
       const n = this.nodes[this.edges[sig.edges[0]].a];
-      slots.push({ role: ROLE_SIGNAL, ref: si, u0: sig.phase, x: n.x, y: n.y });
+      slots.push({ role: ROLE_SIGNAL, ref: si, u0: sig.phase, off: 0, x: n.x, y: n.y });
     });
-    // Anything left over settles as a faint field of dust behind the diagram.
+    /* Anything left over settles as a faint field of dust behind the
+       diagram, and only behind it. Spread over the whole frame it lay across
+       the empty column beside the caption, where it read as dirt on the
+       paper. */
     while (slots.length < N - 1) {
-      const x = random() * W;
-      const y = L.band.top + random() * (L.band.bottom - L.band.top);
-      slots.push({ role: ROLE_DUST, ref: 0, u0: random() * TAU, x, y });
+      const x = x0 + random() * (x1 - x0);
+      const y = y0 + random() * (y1 - y0);
+      slots.push({ role: ROLE_DUST, ref: 0, u0: random() * TAU, off: 0, x, y });
     }
     slots.length = N - 1;
     slots.sort((p, q) => sortKey(p.x, p.y, portrait) - sortKey(q.x, q.y, portrait));
@@ -225,6 +282,7 @@ export class NetworkFormation implements Formation {
     this.role = new Uint8Array(N);
     this.ref = new Int32Array(N);
     this.u0 = new Float32Array(N);
+    this.off = new Float32Array(N);
     this.hx = new Float32Array(N);
     this.hy = new Float32Array(N);
     slots.forEach((slot, k) => {
@@ -232,13 +290,18 @@ export class NetworkFormation implements Formation {
       this.role[i] = slot.role;
       this.ref[i] = slot.ref;
       this.u0[i] = slot.u0;
+      this.off[i] = slot.off;
       this.hx[i] = slot.x;
       this.hy[i] = slot.y;
     });
   }
 
-  /** A point on an edge at arc-length fraction `u`, so travel is constant-speed. */
-  private edgePoint(ei: number, u: number, out: { x: number; y: number }) {
+  /**
+   * A point on an edge at arc-length fraction `u`, so travel is constant-speed.
+   * `side` moves it that many px off the curve, square to it, which is how an
+   * edge's strands run beside each other.
+   */
+  private edgePoint(ei: number, u: number, out: { x: number; y: number }, side = 0) {
     const e = this.edges[ei];
     const target = u * e.len;
     let s = 1;
@@ -247,7 +310,21 @@ export class NetworkFormation implements Formation {
     const a1 = e.arc[s];
     const f = a1 > a0 ? (target - a0) / (a1 - a0) : 0;
     const p = e.p;
-    return bezierPoint(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], (s - 1 + f) / SAMPLES, out);
+    const t = (s - 1 + f) / SAMPLES;
+    bezierPoint(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], t, out);
+    if (side !== 0) {
+      // The curve's direction here, from the derivative of the same bezier.
+      const m = 1 - t;
+      const a = 3 * m * m;
+      const b = 6 * m * t;
+      const c = 3 * t * t;
+      const dx = a * (p[2] - p[0]) + b * (p[4] - p[2]) + c * (p[6] - p[4]);
+      const dy = a * (p[3] - p[1]) + b * (p[5] - p[3]) + c * (p[7] - p[5]);
+      const d = Math.hypot(dx, dy) || 1;
+      out.x -= (dy / d) * side;
+      out.y += (dx / d) * side;
+    }
+    return out;
   }
 
   /** A point `d` px along a path of edges. */
@@ -271,25 +348,44 @@ export class NetworkFormation implements Formation {
     const edgeSpeed = 18;
     const signalSpeed = 92;
     const gap = 220;
+    const fade = this.ringR + 4;
 
     for (let i = 1; i < N; i += 1) {
       const ref = this.ref[i];
       switch (this.role[i]) {
         case ROLE_EDGE: {
           const e = this.edges[ref];
-          this.edgePoint(ref, (this.u0[i] + (t * edgeSpeed) / e.len) % 1, scratch);
+          const u = (this.u0[i] + (t * edgeSpeed) / e.len) % 1;
+          /* The strands run apart along the edge and close to one line at
+             each node, and only one of them is still showing by the time
+             they meet: two rows of points an offset apart and a px or two
+             to either side of one line read as a zigzag. */
+          const near = Math.min(u, 1 - u) * e.len;
+          const apart = smoothstep(this.ringR, this.ringR + PINCH, near);
+          const outer = this.strands % 2 ? this.off[i] !== 0 : this.off[i] > 0;
+          this.edgePoint(ref, u, scratch, this.off[i] * apart);
           out.x[i] = scratch.x;
           out.y[i] = scratch.y;
           out.r[i] = 0.95;
-          out.a[i] = 0.6;
+          /* Faded out by the time it meets the node's ring, at either end. A
+             point that reaches the end of its edge starts again at the
+             beginning, and its spring carries it back across the diagram:
+             unseen, or every edge sheds a stray dash each time one of its
+             points comes round. And the two or three edges that arrive at a
+             node together thin out as they close on it, where at full
+             strength their last few points overprinted. */
+          out.a[i] = 0.6 * clamp((near - this.ringR) / fade) * (outer ? apart : 1);
           out.c[i] = 0;
           break;
         }
         case ROLE_NODE: {
           const n = this.nodes[ref];
-          const ang = this.u0[i] + t * 0.8 * (ref % 2 ? 1 : -1);
-          out.x[i] = n.x + Math.cos(ang) * this.ringR * 0.52;
-          out.y[i] = n.y + Math.sin(ang) * this.ringR * 0.52;
+          // Signed radius: the sign is which way this ring turns. The outer ring is the slower.
+          const radius = Math.abs(this.off[i]);
+          const turn = (radius > this.ringR * 0.6 ? 0.5 : 0.8) * Math.sign(this.off[i]);
+          const ang = this.u0[i] + t * turn;
+          out.x[i] = n.x + Math.cos(ang) * radius;
+          out.y[i] = n.y + Math.sin(ang) * radius;
           out.r[i] = 1.05;
           out.a[i] = 0.9;
           out.c[i] = 0;
@@ -322,40 +418,47 @@ export class NetworkFormation implements Formation {
     this.pathPoint(this.route, this.routeDistance(s), scratch);
     out.x[0] = scratch.x;
     out.y[0] = scratch.y;
-    out.r[0] = 3.3;
+    out.r[0] = this.L.hero;
     out.a[0] = 1;
     out.c[0] = 1;
   }
 
-  overlay(g: CanvasRenderingContext2D, s: number, _t: number, layer: 0 | 1, vis: number) {
-    const { theme, copy, portrait } = this.L;
+  overlay(
+    g: CanvasRenderingContext2D,
+    s: number,
+    _t: number,
+    layer: 0 | 1,
+    vis: number,
+    notes: number
+  ) {
+    const { theme, copy, portrait, type } = this.L;
     const travelled = this.routeDistance(s);
 
     if (layer === 0) {
-      /* Nodes: a hairline ring with a hub. The ones the route has reached go
-         walnut, so the path is recorded on the drawing as it is taken. */
-      g.lineWidth = 1;
+      /* Nodes: a ring with a hub. The ones the route has reached go walnut,
+         so the path is recorded on the drawing as it is taken. */
+      g.lineWidth = 1.25;
       for (const n of this.nodes) {
         const reached = n.onRoute >= 0 && travelled >= n.onRoute - 1;
         g.strokeStyle = reached ? theme.accent : theme.ink;
-        g.globalAlpha = vis * (reached ? 0.95 : 0.5);
+        g.globalAlpha = vis * (reached ? 0.95 : 0.6);
         g.beginPath();
         g.arc(n.x, n.y, this.ringR, 0, TAU);
         g.stroke();
         g.fillStyle = reached ? theme.accent : theme.ink;
         g.beginPath();
-        g.arc(n.x, n.y, 1.5, 0, TAU);
+        g.arc(n.x, n.y, 1.8, 0, TAU);
         g.fill();
       }
 
       g.fillStyle = theme.ink3;
-      g.globalAlpha = vis;
-      if (portrait) {
-        g.font = `600 12px ${theme.label}`;
+      g.globalAlpha = notes;
+      if (notes > 0.01 && portrait) {
+        g.font = `600 ${type.label}px ${theme.label}`;
         this.layerAnchors.forEach((p, k) => {
-          label(g, copy.layers[k] ?? '', p.x, p.y - this.ringR - 12, 0.2, 'left');
+          label(g, copy.layers[k] ?? '', p.x, p.y - this.ringR - 12, TRACK, 'left');
         });
-      } else {
+      } else if (notes > 0.01) {
         /* Column heads have to fit their column. On a small frame, the
            storyboard's cards among them, they are set smaller and tighter,
            and if even that overprints its neighbour they are left out: the
@@ -365,8 +468,8 @@ export class NetworkFormation implements Formation {
           ? this.layerAnchors[1].x - this.layerAnchors[0].x
           : Infinity;
         const texts = this.layerAnchors.map((_, k) => copy.layers[k] ?? '');
-        let size = 12;
-        let tracking = 0.2;
+        let size = type.label;
+        let tracking = TRACK;
         g.font = `600 ${size}px ${theme.label}`;
         let widest = Math.max(...texts.map((tx) => trackedWidth(g, tx, tracking)));
         if (widest > spacing - 8) {
@@ -376,7 +479,14 @@ export class NetworkFormation implements Formation {
           widest = Math.max(...texts.map((tx) => trackedWidth(g, tx, tracking)));
         }
         if (widest <= spacing - 8) {
-          this.layerAnchors.forEach((p, k) => label(g, texts[k], p.x, p.y - 30, tracking, 'center'));
+          const rise = 30 * this.L.unit;
+          const { W, pad } = this.L;
+          this.layerAnchors.forEach((p, k) => {
+            // Centred on its column, but never run off the frame's edge.
+            const half = trackedWidth(g, texts[k], tracking) / 2;
+            const x = clamp(p.x, pad + half, W - pad - half);
+            label(g, texts[k], x, p.y - rise, tracking, 'center');
+          });
         }
       }
       g.globalAlpha = 1;
@@ -386,7 +496,8 @@ export class NetworkFormation implements Formation {
     /* The route so far, inked in behind the walnut point. */
     if (travelled > 1) {
       g.strokeStyle = theme.accent;
-      g.lineWidth = 1.4;
+      g.lineWidth = 2;
+      g.lineJoin = 'round';
       g.globalAlpha = vis * 0.9;
       g.beginPath();
       for (let d = 0; d <= travelled; d += 5) {
@@ -397,6 +508,7 @@ export class NetworkFormation implements Formation {
       this.pathPoint(this.route, travelled, scratch);
       g.lineTo(scratch.x, scratch.y);
       g.stroke();
+      g.lineJoin = 'miter';
       g.globalAlpha = 1;
     }
   }

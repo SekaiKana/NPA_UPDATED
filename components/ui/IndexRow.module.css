@@ -19,7 +19,10 @@
   background: var(--rule);
   transform-origin: left center;
   pointer-events: none;
-  transition: transform 1.25s var(--ease) var(--draw-delay, 0s);
+  /* 0.9s. At 1.25s the tail of the curve was still creeping across the last
+     inch of the row after the copy had settled, and a rule caught there
+     looked like one that stopped short. */
+  transition: transform 0.9s var(--ease) var(--draw-delay, 0s);
 }
 
 .row::before { top: -1px; }
@@ -30,32 +33,62 @@
   transition-delay: calc(var(--draw-delay, 0s) + 0.12s);
 }
 
+/* The rule that opens a list and the one that closes it are its boundary,
+   and are drawn as one (`--rule-primary`). A row that is the only thing in
+   its parent is not at the end of anything the stylesheet can see: the
+   homepage's teaser row and the 404 rows, each wrapped on its own, keep the
+   ordinary rule. */
+.row:first-child:not(:only-child)::before,
+.row:last-child:not(:only-child)::after {
+  background: var(--rule-primary);
+}
+
 .row[data-draw='pending']::before,
 .row[data-draw='pending']:last-child::after {
   transform: scaleX(0);
 }
 
+/* Number, copy, and whatever trails the row. The trailing cell is only as
+   wide as what is in it. It used to be a fixed 14rem that held one arrow on
+   the homepage and nothing at all elsewhere, and now that the titles are a
+   size up that was the room they needed.
+
+   `minmax(0, 1fr)` and not `1fr`, which refuses to shrink below its longest
+   word and would push a narrow list wider than its column. */
 .hit {
   position: relative;
   display: grid;
-  grid-template-columns: 4rem 1fr 14rem;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
   gap: var(--s-3);
   align-items: baseline;
   width: 100%;
   text-align: left;
-  padding-block: var(--s-4);
+  padding-block: var(--s-5);
   color: inherit;
 }
+
+/* A row with nothing trailing it has no third cell, and no third track
+   either: an empty track would still be given its gap, and the copy would
+   stop a gap short of the row's edge for no reason anyone could see. */
+.meta:empty { display: none; }
+.hit:has(> .meta:empty) { grid-template-columns: 4rem minmax(0, 1fr); }
 
 /* The plate that replaced the wipe, the indent, the arrow and the pop all
    live in rowFx.module.css now — this file is back to being the row's
    structure and type, and carries no hover rules of its own. */
 
+/* The number is set in the display face, at the size the titles used to be.
+   It was a 12px sans figure, which against a title this size read as a
+   footnote mark and not as the row's number. Lining figures, because
+   oldstyle ones sit at different heights and a column of them does not read
+   as a column; tabular, so the column keeps one width. */
 .index {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 500;
+  /* One line, as tall as its own size, so the number can never be what
+     decides the height of a row. */
+  line-height: 1;
   /* Deepens toward ink as the row comes alive — the shift in emphasis that
      goes with the scale pop in rowFx. Mixing rather than swapping keeps the
      walnut hue, and keeps the resting colour exactly what it was: with `--on`
@@ -63,7 +96,7 @@
      `--accent`. It reads correctly inverted too, where `--ink` is near-white
      and the same mix brightens instead of darkening. */
   color: color-mix(in srgb, var(--accent), var(--ink) calc(var(--on, 0) * 45%));
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .main {
@@ -73,18 +106,33 @@
   min-width: 0;
 }
 
-.body {
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  color: var(--ink-2);
-  max-width: 52ch;
+/* The title's Japanese twin (the Latin size is `.d-md`). Mincho reads a step
+   larger at the same number, so it is set smaller, and the leading opens:
+   these titles wrap in a narrow list, and two lines of kanji at the Latin
+   leading touch. */
+:global(html[lang='ja']) .title {
+  font-size: clamp(1.5rem, 3.3vw, 2.75rem);
+  line-height: 1.25;
 }
 
+/* The site's body size. It was a size under it, which was right beside a
+   title half this large. */
+.body {
+  font-size: 1.0625rem;
+  line-height: 1.62;
+  color: var(--ink-2);
+  max-width: 44ch;
+}
+
+/* The padding keeps the arrow's hover travel, overshoot included, inside the
+   row: at rest it stands that far in from the row's edge, and it lands on the
+   end of the rule. */
 .meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
+  padding-right: 1.25rem;
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 600;
@@ -108,12 +156,20 @@
 
 @media (max-width: 880px) {
   .hit {
-    grid-template-columns: 2.5rem 1fr;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
     grid-template-areas:
       'index main'
       '.     meta';
     row-gap: var(--s-2);
   }
+
+  /* Nothing trailing, so no second line for it: the empty line still took
+     its gap, and the row was a gap taller below its copy than above it. */
+  .hit:has(> .meta:empty) {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    grid-template-areas: 'index main';
+  }
+
   .index { grid-area: index; }
   .main { grid-area: main; }
   .meta { grid-area: meta; justify-content: flex-start; gap: var(--s-3); }

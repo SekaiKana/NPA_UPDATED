@@ -29,6 +29,12 @@ const SHAPE_INDEX = { rounded: 0, pill: 1, circle: 2 } as const;
  *
  * The orthographic camera's frustum is the canvas size in CSS pixels, so one
  * world unit is one CSS pixel and rect values map across directly.
+ *
+ * Mounted into a scene of its own (see Stage), which is drawn after the
+ * particle body so that a panel sits over the body rather than under it. The
+ * quads are that scene's direct children and each stays hidden until its
+ * panel is on screen, which is how the Stage knows to skip the pass when
+ * there is no glass to draw.
  */
 export default function GlassLayer({ background }: { background: THREE.Texture }) {
   const { size, gl } = useThree();
@@ -133,7 +139,7 @@ export default function GlassLayer({ background }: { background: THREE.Texture }
   }, 0);
 
   return (
-    <group renderOrder={1}>
+    <>
       {surfaces.map((surface) => (
         <mesh
           key={surface.id}
@@ -142,12 +148,11 @@ export default function GlassLayer({ background }: { background: THREE.Texture }
             else meshRefs.current.delete(surface.id);
           }}
           material={materials.get(surface.id)}
-          renderOrder={1}
           visible={false}
         >
           <planeGeometry args={[1, 1]} />
         </mesh>
       ))}
-    </group>
+    </>
   );
 }

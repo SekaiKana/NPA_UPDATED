@@ -2,22 +2,84 @@
    HOME
    ============================================================= */
 
+/* The hero is the page's first ink band, and the particle body's first
+   drawing hangs in it.
+
+   The band's ink is the section's own: `invert` paints it, as it does for
+   every ink section, so the headline is on ink from the first paint whether
+   or not a canvas ever arrives. Where the canvas runs, the section steps
+   aside for a plate of the same ink underneath it (INVERTED SECTIONS in
+   globals.css has the rule), and the drawing shows through.
+
+   The numbers the hero is built from are custom properties, because the
+   headline, the furniture round it and the drawing's slot all have to agree
+   on them. */
 .hero {
   position: relative;
-  min-height: 100svh;
-  /* No background of its own. The dark stage is a plane in `HeroClump`, drawn
-     on the shared canvas, which sits BEHIND the page: painting it here instead
-     would bury the cluster under an opaque rectangle. The `invert` class on
-     this section supplies the light-on-dark type tokens to match.
 
-     Which means the ground and the cluster arrive together and leave together.
-     See the phone rule further down, which is what puts the ground back where
-     the cluster does not run. */
+  /* How tall the band is. A whole screen, except where a rule below says
+     otherwise. */
+  --hero-h: 100svh;
+
+  /* How wide the copy may set. Everything, except where the drawing stands
+     beside it and a rule below takes the drawing's share away. */
+  --hero-room: 100vw;
+
+  /* The rest of the hero at its tightest, which is what the headline has to
+     leave room for: the navigation and the least air under it (100px), the
+     title's margins (32px), the least gap (24px), the rule and its padding
+     (25px), two lines of standfirst (57px) and the least padding under them
+     (40px). 278px in all.
+
+     A band a whole screen tall needs a little more under the standfirst, so
+     that it is on the screen far enough up to be revealed (the padding in
+     the 721px rule further down has the reason and the same numbers). The
+     shorter band never does, and there this is 278px exactly.
+
+     `--hero-pill` is the contact pill and the gap above it (52px and 24px),
+     where the hero shows the pill and nowhere else (the 721px rule further
+     down sets it). Left out, the band was a pill taller than the screen
+     between 721 and 880px and the pill sat under the fold. */
+  --hero-fixed: calc(278px + var(--hero-pill, 0px) + max(0px, var(--hero-h) - 88svh - 60px));
+
+  /* The headline's size, from 721px up: the smallest of three limits.
+
+     11vw is the site's display size (`.d-xl`).
+
+     The second is the size at which the headline's three lines exactly fill
+     the band: what the band has left after the furniture above, over 3.06,
+     which is three lines at the display leading of 1.02.
+
+     The third keeps the longest line, "development." in the italic, inside
+     the room the drawing leaves: its ink is 4.85 of its own size wide. */
+  --hero-fs: clamp(
+    3.5rem,
+    min(
+      11vw,
+      calc((var(--hero-h) - var(--hero-fixed)) / 3.06),
+      calc(var(--hero-room) / 4.85)
+    ),
+    11rem
+  );
+
+  /* What the band has left once the headline and that least furniture are
+     in. No height query squeezes the hero on a short screen. This is shared
+     out instead: about a third to the padding above, half to the padding
+     below and the rest to the gap, each up to what it was when the hero was
+     a whole screen (see the 721px rule further down). */
+  --hero-extra: calc(var(--hero-h) - var(--hero-fixed) - 3.06 * var(--hero-fs));
+
+  min-height: var(--hero-h);
   display: flex;
   align-items: flex-end;
   padding-top: calc(var(--nav-h) + var(--s-5));
   padding-bottom: var(--s-6);
-  overflow: hidden;
+  /* The headline sinks as the hero scrolls away (`Drift`). Light type must
+     never be carried out over the bone page, so the band still clips what it
+     holds. `clip` and not `hidden`: the drawing's slot hangs below the band
+     on purpose, and `hidden` would make that overhang a hidden scroll area
+     inside the hero. The slot is empty, so nothing of it is lost. */
+  overflow: clip;
 }
 
 .heroInner {
@@ -29,25 +91,34 @@
   width: 100%;
 }
 
-
 .heroTitle {
-  /* Each line is its own DisplayReveal, so the h1 is a stack of blocks. */
+  /* Each line is its own DisplayReveal, so the h1 is a stack of blocks.
+
+     Each block is as wide as its own line and the h1 as wide as the longest.
+     The lines are given to the particle body as calm zones, and a calm zone
+     has to be the box of the type itself: stretched across the shell it
+     would thin out the drawing it is there to keep off the words. */
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: 100%;
   margin-block: var(--s-2);
 }
 
 /* Kana and kanji fill the whole em box where Garamond's capitals fill about
-   two thirds of it, so the same number reads far bigger. 0.55 of `.d-xl` at
-   every point of the clamp puts the longest Japanese line (ソフトウェアとAIの)
-   at the width of "development.", so the two languages occupy the same
-   footprint and both clear the cluster.
+   two thirds of it, so the same number reads far bigger. 0.555 of the Latin
+   size puts the longest Japanese line (ソフトウェアとAIの) at the width of
+   "development.", so the two languages occupy the same footprint and both
+   stay clear of the drawing. That line is a hair the wider of the two (its
+   ink is 8.85 of its own size), so it is also held inside the drawing's room
+   in its own right. Phones size it to the screen (further down).
 
    Leading opens to 1.2 because each line sits in its own reveal mask, one
    line box tall: at the Latin 1.02 the Mincho glyph box overhangs the top of
    that mask by ~0.15em and the strokes along the top are shaved off. */
-:global(html[lang='ja']) .heroTitle {
-  font-size: clamp(1.9rem, 6.1vw, 6.1rem);
+:global(html[lang='ja']) .hero .heroTitle {
+  font-size: min(calc(var(--hero-fs) * 0.555), calc(var(--hero-room) / 8.85));
   line-height: 1.2;
 }
 
@@ -73,7 +144,8 @@
   align-items: end;
   padding-top: var(--s-3);
   border-top: 1px solid var(--rule);
-  /* Wide enough for one or two natural lines; the cluster sits above/right. */
+  /* Wide enough for one or two natural lines. Where the drawing stands
+     beside the copy, a rule further down also keeps it out of the drawing. */
   max-width: min(44rem, 72%);
 }
 
@@ -88,12 +160,64 @@
 :global(html[lang='ja']) .heroSub {
   line-height: 1.75;
   line-break: strict;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+}
+
+/* Where the browser can find the phrases itself, the line turns between two
+   of them and never inside a word.
+
+   This used to ask for `word-break: keep-all` with `overflow-wrap: anywhere`
+   everywhere else. Safari takes `keep-all` to mean no place to turn at all,
+   not even after 、 or 。, so every line there was cut exactly where it ran
+   out, with nothing to stop a line from starting on a comma (seen in WebKit
+   at 1280px: 「、AIシステム、…」). Without it Safari and Firefox set the
+   paragraph the ordinary Japanese way, and `line-break: strict` above keeps
+   punctuation and small kana off the start of a line. */
+@supports (word-break: auto-phrase) {
+  :global(html[lang='ja']) .heroSub {
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 880px) {
   .heroFoot { max-width: 100%; }
+}
+
+/* ---- The way in ----
+   At 880px and below the navigation folds "Discuss a project" away into its
+   menu (the query is the navigation's own), and the first screen was left
+   with nothing to press. The hero carries the same link there, and only
+   there, behind the `HERO_CTA` switch in lib/site/flags.ts.
+
+   The fill is the band's type colour and the text is the band's ink: the
+   pill the navigation itself shows while it is over an ink band. */
+.heroCta { display: none; }
+
+@media (max-width: 880px) {
+  :global(html[data-hero-cta]) .heroCta { display: block; }
+}
+
+.heroPill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding-inline: var(--s-3);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ground-ink);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+/* Only where there is a pointer to hover with: a touch leaves `:hover` set
+   on whatever was last pressed. */
+@media (hover: hover) and (pointer: fine) {
+  .heroPill:hover { background: var(--accent); }
 }
 
 @keyframes trail {
@@ -119,6 +243,25 @@
 
 .index { display: flex; flex-direction: column; }
 
+/* ---- The list and the drawing beside it ----
+   One column by default: the list has the whole measure and there is no
+   rail. The split is at the foot of this file, for screens of 1100px and up
+   on which the drawing will really be shown. */
+.capSplit { position: relative; }
+
+/* Where the statement above is set inside its ring, the statement's own
+   lower padding is the whole gap between the two sections: it is what the
+   ring needs under it, about one `--s-8`, and the rule that used to stand
+   between them is not drawn (ScrollStatement.module.css, same conditions).
+   Everywhere else the two keep their own paddings and the rule. */
+@media (min-width: 721px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+  :global(html[data-statement-ring]:not([data-stage='none'], [data-body='off'])) .capSection {
+    padding-top: 0;
+  }
+}
+
+.capRail { display: none; }
+
 /* ---- The list running off the bottom ----
    A fourth row, clipped short and faded out, so the section reads as the top
    of a longer list rather than as a complete set of three. The link beside the
@@ -131,8 +274,12 @@
    come through, which cannot mismatch because it is not a copy of the
    background — it is the background. */
 .moreHint {
-  /* Enough for the number, the title and a first line of the description. */
-  max-height: 8.5rem;
+  /* Enough for the number, the title and a first line of the description.
+     Measured on the row as it is now set: its first line of description
+     ends 168px down (a border, 64px of padding, a 59px title, a 16px gap
+     and a 27.5px line), and the mask below has taken most of the ink out
+     by four fifths of the way down, so the box is a fifth taller than that. */
+  max-height: 12.75rem;
   overflow: hidden;
   /* Nothing in here is reachable: it is a picture of a row, not a row. */
   pointer-events: none;
@@ -141,9 +288,11 @@
 }
 
 @media (max-width: 880px) {
-  /* The title wraps to two lines in the narrow layout, so the cut has to fall
-     lower or it lands in the middle of the words it is meant to show. */
-  .moreHint { max-height: 10.5rem; }
+  /* The title is smaller in the narrow layout and the first line of the
+     description ends about 145px down. A little more than a fifth is left
+     under it here, because on the narrowest phones the Japanese title wraps
+     to two lines and the cut must not land in the words it is meant to show. */
+  .moreHint { max-height: 12.5rem; }
 }
 
 /* ---- The edge ---- */
@@ -169,12 +318,44 @@
 
 .approachTitle { max-width: 14ch; }
 
-/* Same reason as the subpage titles: 14ch slices a Japanese line mid-word. */
-:global(html[lang='ja']) .approachTitle { max-width: 10em; }
+/* Same reason as the subpage titles: 14ch slices a Japanese line mid-word.
+   The leading opens because the heading rises inside a reveal mask one line
+   box tall, which shaves the tops of Mincho at the Latin leading. */
+:global(html[lang='ja']) .approachTitle { max-width: 10em; line-height: 1.2; }
+
+/* The copy's own plate (`APPROACH_PLATE` at 'split' in lib/site/flags.ts).
+   As wide as the copy and no wider than a comfortable measure, so that it
+   covers the copy and leaves the rest of the section to the spray. Without
+   the attribute the copy is not on a plate and none of this applies. */
+:global(html[data-approach-plate='split']) .approachPlate {
+  width: fit-content;
+  max-width: min(28rem, 100%);
+  padding: var(--s-3);
+}
 
 .specPanel {
   padding: var(--s-4);
 }
+
+/* Side by side, the two plates start on one line and end on one line. The
+   copy's plate is the taller, so the datasheet takes its height and its two
+   rows share it, with the divider across the middle. Left at their own
+   heights the plates ended 50px apart, which read as a mistake. */
+:global(html[data-approach-plate='split']) .approach { align-items: stretch; }
+
+:global(html[data-approach-plate='split']) .specPanel {
+  display: flex;
+  flex-direction: column;
+}
+
+:global(html[data-approach-plate='split']) .specs { flex: 1; }
+
+:global(html[data-approach-plate='split']) .spec {
+  flex: 1 1 0;
+  align-content: center;
+}
+
+:global(html[data-approach-plate='split']) .spec:first-child { padding-top: 0; }
 
 /* The panel already draws the enclosing edge, so the list drops its own top
    rule and its last divider. */
@@ -221,76 +402,428 @@
   text-align: right;
 }
 
+/* The raised figures (`SPEC_FIGURE` at 'large' in lib/site/flags.ts; the
+   owner's size above is the default and is left alone). The unit and the
+   label rise with them and stay a sixth of the figure or more: beside a
+   figure this large a 14px label reads as a footnote to it. */
+:global(html[data-spec-figure='large']) .specValue {
+  font-size: clamp(4.5rem, 11vw, 10rem);
+}
+
+:global(html[data-spec-figure='large']) .specUnit,
+:global(html[data-spec-figure='large']) .specLabel {
+  font-size: clamp(0.875rem, 1.84vw, 1.6875rem);
+}
+
 /* ---- Responsive ---- */
 
 /* =============================================================
-   THE HERO ON TABLETS (721 to 1099px)
-   On a wide screen the cluster sits in the right half and the
-   headline has the left to itself, so the two never meet.
+   THE HERO FROM 721PX UP
+   The headline takes the size worked out at the top of this file,
+   and the furniture round it gives way before the headline does.
+   Phones keep `.d-xl` and the paddings above as they were.
+   ============================================================= */
+@media (min-width: 721px) {
+  /* Two classes, because `.d-xl` sets a size on the same element from a
+     stylesheet whose order against this one is not promised. */
+  .hero .heroTitle { font-size: var(--hero-fs); }
 
-   Upright, there is no right half: the hero becomes a column,
-   with the cluster's slot in flow above the headline (see
-   HeroField.module.css), so the art gets exactly the room the
-   type leaves and nothing overlaps. On its side, a tablet gets
-   the wide arrangement unchanged.
+  /* Each grows from its least to what it was when the hero was a whole
+     screen: 100px to 140px above (the navigation included), 40px to 96px
+     below, 24px to 40px between the headline and the rule. */
+  .hero {
+    padding-top: calc(var(--nav-h) + var(--s-3) + clamp(0px, var(--hero-extra) * 0.36, 2.5rem));
+    /* The second limit is for the reveals. A `Reveal` waits until its top
+       edge, taken 26px low where it starts from, is within 88% of the
+       screen's height. In a band a whole screen tall the last line of the
+       hero sits lower than that on any screen over about 1000px high, and
+       the standfirst stayed hidden until the first scroll. The padding
+       grows by what it takes to lift that last line to the mark (it is at
+       least 52px tall, standfirst or pill, and 6px are to spare), and
+       `--hero-fixed` counts whatever that adds to the least padding. In
+       the shorter band it never applies. */
+    padding-bottom: max(
+      calc(var(--s-4) + clamp(0px, var(--hero-extra) * 0.5, 3.5rem)),
+      calc(var(--hero-h) - 88svh - 20px)
+    );
+  }
 
-   This band used to keep the art in a fixed upper slot, let the
-   headline fall across it and lay a dark scrim over the overlap;
-   the spheres still sat on "Whatever" and went grey under the
-   scrim. The lower bound tracks `NO_HERO` in HeroField.tsx.
+  .heroInner { gap: calc(var(--s-3) + clamp(0px, var(--hero-extra) * 0.14, 1rem)); }
+
+  /* The pill, where it shows, belongs to the standfirst above it and keeps
+     the least gap from it however far the gap has opened. The 16px that
+     saves is what lets an upright 768px tablet hold the drawing's slot and
+     the whole of the copy on its first screen. The gap itself is not closed:
+     the headline sinks toward the standfirst as the hero leaves, and with
+     less room between them it would run into the words while they can
+     still be read. */
+  .heroCta { margin-top: calc(-1 * clamp(0px, var(--hero-extra) * 0.14, 1rem)); }
+
+  /* Up here the copy is set from the left and the pill is a control beside
+     it, not a bar across the screen: as wide as its label asks, and never
+     under 15rem so it is still an easy target. */
+  .heroPill {
+    width: fit-content;
+    min-width: 15rem;
+    padding-inline: var(--s-4);
+  }
+}
+
+/* The pill's share of the band, from 721px up to where the navigation takes
+   the link back (`--hero-fixed` at the top of this file has the reason). */
+@media (min-width: 721px) and (max-width: 880px) {
+  :global(html[data-hero-cta]) .hero { --hero-pill: 76px; }
+}
+
+/* =============================================================
+   THE DRAWING BESIDE THE TYPE
+   From 1100px up, and on a tablet held on its side, the drawing
+   has the right of the band and the copy the left. No ring or
+   stroke of the drawing may come within 48px of a glyph, a rule
+   or a control, so the slot's box is given as two lengths and a
+   fit, and the copy is told how much room that leaves it.
+
+   `--hero-reach` is how far the drawing comes to the left of its
+   own centre. The body's radius is the fit times half the slot's
+   shorter side, and `--art-reach` is the share of that radius the
+   drawing uses on the copy's side (it differs by arrangement, and
+   is explained where it is set). `--hero-room` is what is left of
+   the screen to the left of that, less the 48px and the shell's
+   margin. The headline is sized inside it (`--hero-fs`), and the
+   rule, the standfirst and the pill are capped to it.
+
+   Taken with the drawing face on, which is how it arrives. It then
+   turns a little off the lens and its left side falls back, so at
+   rest the clearance is greater.
+   ============================================================= */
+@media (min-width: 1100px), (min-width: 721px) and (orientation: landscape) {
+  .hero {
+    --hero-reach: calc(var(--art-reach) * var(--art-fit) * min(var(--art-w), var(--art-h)) / 2);
+    --hero-left: max(var(--gutter), calc((100vw - var(--measure)) / 2 + var(--gutter)));
+    --hero-room: calc(100vw - var(--art-w) / 2 - var(--hero-reach) - 48px - var(--hero-left));
+  }
+
+  /* Under the navigation and as tall as the rest of the first screen. Its
+     height is given and not stretched to the band's foot: on a screen too
+     short for the copy the band grows, and a slot that grew with it would
+     carry a larger drawing than the copy was told to make room for.
+
+     Its right edge is the screen's and not the band's. `--hero-room` above
+     is worked out from 100vw, which takes in a scrollbar that has a strip of
+     its own (Windows, Linux, a Mac set to always show them), and the band
+     stops short of that strip. Held to the band's edge the drawing stood a
+     scrollbar's width nearer the copy than the copy had been told. The
+     band's width less 100vw is that strip, and nothing where scrollbars lie
+     over the page. */
+  .heroArt {
+    left: auto;
+    right: calc(100% - 100vw);
+    top: var(--nav-h);
+    bottom: auto;
+    width: var(--art-w);
+    height: var(--art-h);
+    --fit: var(--art-fit);
+  }
+
+  .heroFoot,
+  .heroCta { max-width: min(44rem, 72%, var(--hero-room)); }
+}
+
+/* 1100px and up. */
+@media (min-width: 1100px) {
+  /* The band at its full height (`HERO_BAND` at 1 in lib/site/flags.ts):
+     the drawing is held inside it, under the navigation.
+
+     With the whole drawing inside the band, the thing nearest the copy is
+     the tip of the stroke's lower tail. It ends level with the foot of the
+     outer ring and a little further left than the ring ever comes: 0.81 of
+     the body's radius (the stroke runs 1.417 of the ring's outer radius
+     along the diagonal, and half a ribbon is allowed round its end). */
+  .hero {
+    --art-w: 42.5vw;
+    /* The navigation's height is kept clear below the slot as well as above
+       it, so the drawing stands in the middle of the band and not a little
+       under it. */
+    --art-h: calc(100svh - 2 * var(--nav-h));
+    /* A little under what the slot could carry. The stroke tips out of the
+       page as it rocks, and the end that comes toward the lens grows with
+       the perspective: at 1.19 it ran off the right of the screen. */
+    --art-fit: 1.1;
+    --art-reach: 0.81;
+  }
+
+  /* The band stops short of the fold, at 80svh and never under 600px, and
+     the slot hangs across its lower edge, so the first frame shows one
+     drawing in both inks. At 1440 by 900 the body's radius is 380px and its
+     centre is at (1100, 590): the band ends at 720, the lower 147px of the
+     outer ring and the tail of the stroke are engraved on the bone below it,
+     and the point stays on ink.
+
+     The tail's tip is therefore below the band and far from the copy, and
+     what comes nearest is the outer ring: its outer edge, at 0.7693 of the
+     body's radius (the ring's 0.949 plus half its ribbon, scaled by the
+     1/1.3 that fits the mark into the body: shapes/mark.ts; rounded up, so
+     the 48px is never short by a hair). */
+  :global(html[data-hero-band]) .hero {
+    --hero-h: clamp(600px, 80svh, 100svh);
+    --art-w: 47.2vw;
+    --art-h: 75svh;
+    --art-fit: 1.126;
+    --art-reach: 0.7693;
+  }
+
+  :global(html[data-hero-band]) .heroArt { top: 28svh; }
+}
+
+/* Tablets on their side get the wide arrangement in a band a whole screen
+   tall, so the reach is the stroke's tail here too. Stacked, a 1024 by 768
+   screen has no room for both. */
+@media (min-width: 721px) and (max-width: 1099px) and (orientation: landscape) {
+  .hero {
+    --art-w: 46vw;
+    --art-h: calc(100svh - 2 * var(--nav-h));
+    --art-fit: 0.92;
+    --art-reach: 0.81;
+  }
+}
+
+/* =============================================================
+   THE HERO ON TABLETS HELD UPRIGHT (721 to 1099px)
+   There is no right half to give the drawing, so the hero becomes
+   a column with the slot in flow above the headline. The slot
+   takes exactly the room the type leaves, so the two cannot meet,
+   and its floor keeps the drawing a presence where the headline
+   leaves little: the hero grows to make that room and nothing
+   overlaps.
+
+   This band once kept the art in a fixed upper slot, let the
+   headline fall across it and laid a dark scrim over the overlap.
+   Art under type has been taken out of this hero four times
+   (48b791b, e1cb045, a743ff4, 2e9c3a2).
    ============================================================= */
 @media (min-width: 721px) and (max-width: 1099px) and (orientation: portrait) {
   .hero {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-end;
+    /* The slot comes straight under the navigation and is its own air, as
+       in the phone stack. With the padding the wide arrangement has there,
+       a 768 by 1024 screen could not hold the slot's floor and the copy,
+       and the hero ran past the fold. */
+    padding-top: calc(var(--nav-h) + var(--s-2));
+    /* One step under the copy and no more. The wide arrangement's padding
+       grows to 96px and beyond, which is right beside a drawing and here
+       only took the room the slot's floor needs: at 721 by 900 the band ran
+       26px past the fold. What this gives back goes to the slot. */
+    padding-bottom: var(--s-5);
+  }
+
+  .heroArt {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 30svh;
+    --fit: 0.92;
   }
 }
 
 /* =============================================================
-   THE HERO WITHOUT THE CLUSTER
-   Below this width `HeroField` does not register the hero at all,
-   so `HeroClump` never mounts — and the dark stage is a mesh
-   inside `HeroClump`, not a background on this section. Losing
-   the spheres therefore also loses the ground under them, and
-   `invert`'s light type is left on the bone page, which is the
-   one arrangement on the site that cannot be read.
+   THE HERO ON PHONES (720px and below)
+   Two arrangements. The first is the phone hero as 2e9c3a2 left
+   it, with no art: the headline centred in the ink, both ways. It
+   is what a phone gets when `PHONE_BODY` is off, when the screen
+   is too short to give the drawing room, and whenever no drawing
+   will come (reduced motion, no canvas).
 
-   So the ground comes back as paint. Flat `--ground-ink` rather
-   than an imitation of the lit plane: it is the same ink every
-   other inverted band on the site is set on, and on a phone the
-   difference between that and a plane under four soft lights is
-   not visible anyway.
+   The second, after it, is the stack that makes room for the
+   drawing above the headline.
 
-   Three classes deep because `.invert.invert-stage` in globals is
-   what clears the background, and it has to be outranked rather
-   than raced. The threshold tracks `NO_HERO` in
-   `components/webgl/HeroField.tsx`.
+   The ink itself needs no rule here any more: the section paints
+   it at every width.
    ============================================================= */
 @media (max-width: 720px) {
-  .hero:global(.invert.invert-stage) {
-    background: var(--ground-ink);
-  }
   /* With no art beside it, the headline is centred in the dark, both ways:
-     left-aligned type would leave the right of the screen empty where the
-     cluster used to be. */
+     left-aligned type would leave the right of the screen empty. */
   .hero { align-items: center; }
   .heroInner { text-align: center; }
 
-  /* No cluster to clear, so the Japanese headline is sized to the screen:
-     its long first line (about 9.3em with the AI) fills the measure. It
-     also keeps the band the three English lines take, with its two lines
+  /* The title is only as wide as its longest line and each line only as
+     wide as itself (see `.heroTitle`), so centring the text is not enough:
+     the boxes have to be centred too. */
+  .heroTitle {
+    align-items: center;
+    margin-inline: auto;
+  }
+
+  /* No slot, unless the stack below brings it in. A slot that is not laid
+     out is never drawn in. */
+  .heroArt { display: none; }
+
+  /* The pill comes between the headline and the rule, so that it is on the
+     first screen however long the standfirst runs. Only its place on screen
+     changes: in the markup it still follows the standfirst, which is the
+     order a screen reader should meet them in. */
+  .heroCta { order: 1; }
+
+  /* A phone held on its side, or a small tablet, is far wider than a pill
+     should be. It stops at 22rem and stays under the headline's centre. */
+  .heroPill {
+    max-width: 22rem;
+    margin-inline: auto;
+  }
+  .heroFoot { order: 2; }
+
+  /* With a third thing in the column the gaps close a step, or the
+     standfirst is pushed off the first screen of a short phone. */
+  :global(html[data-hero-cta]) .heroInner { gap: var(--s-3); }
+
+  /* Nothing beside it to clear, so the Japanese headline is sized to the
+     screen: its long first line (about 9.3em with the AI) fills the measure.
+     It also keeps the band the three English lines take, with its two lines
      centred in it, so the headline, the rule and the standfirst sit at the
      same height in either language. */
-  :global(html[lang='ja']) .heroTitle {
+  :global(html[lang='ja']) .hero .heroTitle {
     font-size: calc((100vw - 2 * var(--gutter)) / 9.6);
     min-height: calc(3 * 1.02 * clamp(3.5rem, 11vw, 11rem));
     justify-content: center;
   }
 }
 
+/* The stack: drawing, headline, pill, then the rule and the standfirst.
+   Behind the `PHONE_BODY` switch (lib/site/flags.ts), which revisits "no
+   hero art on phones". That call was made for the sphere cluster, which had
+   nowhere to sit but on the headline. This slot is in flow above the
+   headline, so the drawing has room of its own and the type keeps its own.
+
+   Not on a screen under 600px high, where the slot would take the headline
+   off the first screen, and not where no drawing will come: the slot would
+   be an empty block, and the centred hero above is the better page.
+
+   The slot's height is what the first screen can spare once everything down
+   to the pill is on it: 84px above the slot, then a gap, the three lines of
+   the headline, a gap and the pill (24 + the headline + 24 + 52), and 115px
+   left under the pill. That is the rule and the first two lines of the
+   standfirst (24 + 25 + 52), so the first screen ends in words being read
+   and not on a bare rule. The headline is taken at its real size: it grows
+   with the screen's width, and counted at its least it pushed the pill off
+   the first screen of anything wider than a large phone. Never under 168px,
+   and never over 62vw, past which the drawing gains nothing and the headline
+   only sinks. */
+@media (max-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  :global(html[data-phone-body]:not([data-stage='none'], [data-body='off'])) .hero {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--s-3);
+    padding-top: calc(var(--nav-h) + var(--s-2));
+    padding-bottom: var(--s-4);
+  }
+
+  :global(html[data-phone-body]:not([data-stage='none'], [data-body='off'])) .heroArt {
+    display: block;
+    position: relative;
+    inset: auto;
+    flex: none;
+    height: clamp(
+      168px,
+      calc(100svh - 299px - 3.06 * clamp(3.5rem, 11vw, 11rem)),
+      62vw
+    );
+    --fit: 0.9;
+  }
+
+  :global(html[data-phone-body]:not([data-stage='none'], [data-body='off'])) .heroInner {
+    gap: var(--s-3);
+  }
+
+  :global(html[data-phone-body]:not([data-stage='none'], [data-body='off'])) .heroTitle {
+    margin-block: 0;
+  }
+}
+
 @media (max-width: 880px) {
   .approach { grid-template-columns: 1fr; gap: var(--s-5); }
+}
+
+/* On a touch screen the link beside the section's heading was a 26px line
+   of type, too small to press with confidence. The link keeps its box, so
+   nothing round it moves, and is pressed through a larger area laid over
+   it: 9px more above and below makes 44px. */
+@media (max-width: 1099px) {
+  .asideLink { position: relative; }
+
+  .asideLink::before {
+    content: '';
+    position: absolute;
+    inset: -9px -12px;
+  }
+}
+
+/* =============================================================
+   THE CAPABILITIES SPLIT (1100px and up)
+   The list takes the left 60% and the particle drawing a rail on
+   the right 36%, with the drawing changing to suit the row being
+   read. Only where a drawing will come: under reduced motion, or
+   where the canvas or the body does not run, the rules above
+   stand and the list keeps the full measure, so no page carries
+   an empty column.
+
+   The rail is laid over the section and adds no height. It is
+   longer than the list on purpose. The drawing is in place from
+   the moment the list's top reaches the reading line, 42% down
+   the screen, until the list's foot leaves that line, and for all
+   of that the slot must be stuck 20vh from the top. So the rail
+   starts 22vh above the list (42 less 20) and ends 46vh below it
+   (the slot's foot is at 88vh when the list's foot is at 42).
+
+   20vh and not the 16 it was drawn up with. The link beside the
+   heading ends on the shell's right edge, above the rail, and is
+   still on screen when the drawing arrives. At 16vh a corner of
+   the stacked planes came within 40px of it, and the planes sway;
+   at 20 the corner keeps 60px or so from it on a 720px screen
+   and more on a taller one.
+
+   The body's radius is 0.95 of half the slot's width, so the
+   drawing stops 2.5% of the slot short of the slot's left edge,
+   and the 4% between the columns is clear besides: at 1100px
+   that is 9px and 41px, and it only grows from there.
+
+   Between the statement's ring and this rail the point makes the
+   journey alone: the ring lets go round its paragraph, the point
+   crosses the page, and the row's drawing gathers in the rail (the
+   director's rule for two slots on one ground). For a while a
+   second, empty slot stood here to stop the body travelling at
+   all, because a ring that moved while it was still whole slid
+   across the statement. Then the point vanished from the ring and
+   appeared in the rail, which on a quick scroll read as a dot out
+   of thin air.
+   ============================================================= */
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-stage='none'], [data-body='off'])) .capSplit > .index {
+    width: 60%;
+  }
+
+  :global(html:not([data-stage='none'], [data-body='off'])) .capRail {
+    display: block;
+    position: absolute;
+    right: 0;
+    width: 36%;
+    top: -22vh;
+    bottom: -46vh;
+    /* It lies across the section's heading and the top of the reel. It is
+       an empty measure and must not take a click from either. */
+    pointer-events: none;
+  }
+
+  :global(html:not([data-stage='none'], [data-body='off'])) .capArt {
+    position: sticky;
+    inset: auto;
+    top: 20vh;
+    width: 100%;
+    height: 68vh;
+    --fit: 0.95;
+  }
 }
 
 /* The narrowest phones still in use. A figure, its unit and its label do not

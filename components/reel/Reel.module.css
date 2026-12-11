@@ -12,6 +12,13 @@
   position: relative;
   /* The capabilities section above already closes on a full --s-8 of air. */
   padding-top: var(--s-5);
+  /* The tallest the frame is let stand on a large monitor (3:2 of its full
+     width), the height the stage has for it, and half of what is then left
+     over: how far down the stage the frame is set when it is centred there.
+     The last 2.3rem is the timeline under the frame. */
+  --frame-max: calc((var(--measure) - 2 * var(--gutter)) / 1.5);
+  --stage-room: calc(100svh - var(--nav-h) - 0.6rem - 0.9rem - 0.85rem - 2.3rem);
+  --stage-slack: max(0px, (var(--stage-room) - var(--frame-max)) / 2);
 }
 
 /* Not on phones (see `PHONE` in Reel.tsx). This covers the server HTML;
@@ -21,11 +28,19 @@
 }
 
 /* The heading runs on one line. SectionHead caps titles at 16ch, which broke
-   this one after the comma; it has the full column to itself. */
+   this one after the comma; it has the full column to itself. Its size is
+   the section-head size of the display scale, which SectionHead gives it. */
 .headTitle {
   max-width: none;
   white-space: nowrap;
 }
+
+/* The section head closes on the live reel's own readout, not on a gap.
+   Elsewhere a head is followed by a list and keeps its padding; here it is
+   followed by a stage that already clears the navigation by its own height,
+   and the two together left the heading stranded a quarter of a screen above
+   the picture it introduces. The storyboard is a list and keeps the padding. */
+.reel[data-mode='live'] .head > * { padding-bottom: 0; }
 
 /* =============================================================
    LIVE
@@ -36,7 +51,9 @@
 .track {
   position: relative;
   height: calc(var(--shots, 6) * 86svh + 100svh);
-  margin-top: var(--s-4);
+  /* Pulled up under the heading: the stage's top padding is the navigation's
+     clearance, empty until it pins, and is most of the gap on its own. */
+  margin-top: -1rem;
 }
 
 .stage {
@@ -70,6 +87,22 @@
   height: 100%;
 }
 
+/* On a large monitor the stage is far taller than the picture wants. At
+   2560x1440 the frame came out 1480 by 1289, close to square: the drawing
+   floated in the top of it with a hand's width of nothing down to its
+   caption, and a little taller still it tipped over into the upright
+   tablet's composition. From 1600px of window the frame is held to 3:2 and
+   stands in the middle of the stage, its timeline directly under it. The
+   track is pulled up by the room that opens above the frame, so the heading
+   still closes on the readout. Narrower windows are left alone: there the
+   frame is only ever taller than this on an upright tablet, which keeps its
+   own composition. */
+@media (min-width: 1600px) {
+  .track { margin-top: calc(-1rem - var(--stage-slack)); }
+  .stage { justify-content: center; }
+  .frame { flex: 0 1 var(--frame-max); }
+}
+
 /* ---- The readout along the top edge ---- */
 .hud {
   position: absolute;
@@ -81,7 +114,9 @@
   align-items: baseline;
   gap: var(--s-2);
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  /* The size of the labels the canvas sets inside the picture, which this
+     line shares a frame with. */
+  font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--ink-3);
@@ -120,7 +155,7 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  width: min(40cqw, 36rem);
+  width: min(46cqw, 44rem);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -128,17 +163,17 @@
   visibility: hidden;
 }
 
-/* The closing card is centred under the mark. */
-.captionEnd {
-  right: 0;
-  width: auto;
-  align-items: center;
-  text-align: center;
-}
+/* Where the drawing stands beside the caption instead of above it, the
+   caption keeps to the column the engine leaves for it (`caption.w`, 32% of
+   the frame). The standfirst is held a little inside that: on a narrow frame
+   its first line ended a finger's width from the corner of the window drawn
+   beside it. */
+.captionBeside { width: min(32cqw, 30rem); }
+.captionBeside .capSub { max-width: min(36ch, 28cqw); }
 
 .capIndex {
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--accent);
@@ -150,15 +185,42 @@
   color: var(--ink-3);
 }
 
+/* Sized off the frame's width, and held by its height: the caption is
+   anchored to the bottom of the frame, and the art is composed in whatever
+   is left above it (the engine is told where each caption begins). So the
+   caption must not take more than its share. The first term inside `max` is
+   two lines of title, with the index above and the standfirst below, topping
+   out at about 66% of the frame's height, solved for the font size. The
+   second takes over under 650px of height, where the title is let shrink
+   more slowly and the art gives up the room instead. */
 .capTitle {
-  font-size: clamp(1.55rem, 3.5cqw, 3.3rem);
+  font-size: clamp(2rem, min(5.2cqw, max(14.66cqh - 2.75rem, 5.29cqh + 1.055rem)), 5rem);
   line-height: 1.04;
   letter-spacing: -0.016em;
   max-width: 15ch;
   text-wrap: balance;
 }
 
-.captionEnd .capTitle { max-width: 22ch; }
+/* The em twin of the cap above. 15ch of the Latin face is about seven kanji,
+   which put every Japanese title on two lines, the second usually opening on
+   a particle; at 9.2em the titles that have the wide column run on one.
+   Mincho at the Latin size also reads a weight heavier, so it is set a step
+   smaller, with the leading every masked Japanese display line on the site
+   is given (the same budget as above, solved for that leading). */
+:global(html[lang='ja']) .capTitle {
+  font-size: clamp(1.75rem, min(4.4cqw, max(12.66cqh - 2.38rem, 4.58cqh + 0.914rem)), 4.25rem);
+  line-height: 1.2;
+  max-width: 9.2em;
+}
+
+/* In the narrow column a Japanese title takes two lines, and is made to
+   break after its opening phrase and that phrase's particle (`.keep`): at
+   the widths where the whole title just fitted on one line it filled the
+   column and ended against the drawing. */
+:global(html[lang='ja']) .captionBeside .capTitle { max-width: 7.2em; }
+
+/* An accent phrase and the particle that belongs to it, never parted. */
+.keep { white-space: nowrap; }
 
 .capSub {
   font-size: 0.9375rem;
@@ -325,13 +387,21 @@
 
 .cardTitle { max-width: 18ch; }
 
+/* The em twin: 18ch of the Latin face is about nine kanji. */
+:global(html[lang='ja']) .cardTitle { max-width: 9.6em; }
+
 /* =============================================================
    NARROW
    ============================================================= */
 
+/* On a tall frame every caption runs the full width under its drawing, so
+   the two that are narrowed to stand beside theirs go back to the common
+   measures. */
 @container (aspect-ratio < 1.05) {
   .caption { width: 100%; }
   .capSub { font-size: 0.875rem; }
+  .captionBeside .capSub { max-width: 36ch; }
+  :global(html[lang='ja']) .captionBeside .capTitle { max-width: 9.2em; }
 }
 
 @media (max-width: 1024px) {

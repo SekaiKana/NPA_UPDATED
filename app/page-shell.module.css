@@ -6,7 +6,14 @@
    ============================================================= */
 
 .masthead {
-  padding-top: calc(var(--nav-h) + var(--s-6));
+  /* The air between the navigation and the label. It has a name because the
+     drawing a masthead may carry (MastheadArt) stands in that air on a narrow
+     screen, and has to know how much of it there is. */
+  --masthead-air: var(--s-6);
+  /* Positioned, so that the same drawing's slot can be laid over the right
+     of the masthead on a wide screen. */
+  position: relative;
+  padding-top: calc(var(--nav-h) + var(--masthead-air));
   padding-bottom: var(--s-5);
 }
 
@@ -42,8 +49,99 @@
   text-wrap: pretty;
 }
 
+/* =============================================================
+   THE POSTER MASTHEAD
+   Behind the `MASTHEAD_POSTER` switch (lib/site/flags.ts), which
+   revisits 2e9c3a2: that commit set every masthead title at one
+   size on one line, and four routes opened on the same picture.
+   The grammar it left is kept whole. Label, title and lead are
+   still one column with the lead under the title at its plain
+   size. What a route may change is the scale of its title, and
+   it does that by setting numbers here, never by restyling the
+   shell:
+
+     --masthead-size       the title's font size
+     --masthead-leading    its line height
+     --masthead-tracking   its letter spacing
+     --masthead-measure    the widest it may set (its line break)
+
+   and for Japanese, where the same number reads far larger and a
+   Latin measure cuts a title mid-word:
+
+     --masthead-size-ja      (the leading is always 1.2: see below)
+     --masthead-measure-ja
+     --masthead-tracking-ja
+
+   One more for a route whose title has to set wider than the
+   column the label and lead keep: --masthead-column.
+
+   A route sets them on its masthead (a class of its own beside
+   this one on the header). Every one falls back to what the
+   masthead was before, so a route that sets none is unchanged but
+   for the two things below that every title gets. With the switch
+   off none of this applies and the shell is as 2e9c3a2 left it.
+   ============================================================= */
+
+:global(html[data-masthead='poster']) .mastheadInner {
+  max-width: var(--masthead-column, 46rem);
+}
+
+:global(html[data-masthead='poster']) .title {
+  font-size: var(--masthead-size, clamp(2.75rem, 7vw, 6rem));
+  line-height: var(--masthead-leading, 1.02);
+  letter-spacing: var(--masthead-tracking, -0.014em);
+  max-width: var(--masthead-measure, 18ch);
+  /* Optical alignment. A capital's stem stands in from the edge of its own
+     box, further the larger it is set, so a title set flush with the label
+     above it reads as indented. It hangs out by about that much. */
+  margin-left: -0.035em;
+}
+
+/* The Japanese twin never falls back to the Latin size: a route that gave
+   only the Latin number would set its kanji at poster scale, which is the
+   largest type on the site by a distance. It falls back to the size every
+   masthead had.
+
+   The leading is 1.2 whatever the route asks of the Latin: the title rises
+   inside a reveal mask one line box tall, and at a tighter leading the mask
+   shaves the tops of the glyphs. */
+:global(html[data-masthead='poster'][lang='ja']) .title {
+  font-size: var(--masthead-size-ja, clamp(2.75rem, 7vw, 6rem));
+  line-height: 1.2;
+  letter-spacing: var(--masthead-tracking-ja, -0.014em);
+  max-width: var(--masthead-measure-ja, 12em);
+}
+
 .section { padding-block: var(--s-7); }
 .sectionTight { padding-block: var(--s-4) var(--s-7); }
+
+/* =============================================================
+   JOINTS
+   Where the bone page meets an ink band the two paddings add up,
+   and at full size they left a third of a screen empty at every
+   joint. A bone section that ends on an ink band closes a step
+   shorter (--s-6), and the band opens a step shorter than it did
+   (--s-7).
+
+   The shell can see two of those joints for itself: a section
+   directly followed by an ink band, and the last section of a
+   page, which the footer always follows. `:where()` keeps each
+   rule as light as the class it corrects.
+   ============================================================= */
+
+.section:where(:has(+ :global(.invert))),
+.sectionTight:where(:has(+ :global(.invert))),
+:global(main) > .section:where(:last-child),
+:global(main) > .sectionTight:where(:last-child) {
+  padding-bottom: var(--s-6);
+}
+
+/* The same two numbers by hand, for a joint the rules above cannot see.
+   `endsOnInk` goes on a bone section of any kind whose next neighbour is an
+   ink band; `inkTop` on an ink band. Two classes deep, so they outrank the
+   single class that set the padding whichever stylesheet loads first. */
+.endsOnInk.endsOnInk { padding-bottom: var(--s-6); }
+.inkTop.inkTop { padding-top: var(--s-7); }
 
 .rule {
   height: 1px;
@@ -52,6 +150,6 @@
 }
 
 @media (max-width: 880px) {
-  .masthead { padding-top: calc(var(--nav-h) + var(--s-5)); }
+  .masthead { --masthead-air: var(--s-5); }
   .mastheadInner { gap: var(--s-3); }
 }

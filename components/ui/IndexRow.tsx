@@ -50,7 +50,7 @@ export default function IndexRow({
       <span className={fx.plate} aria-hidden="true" />
       <span className={`${styles.index} ${fx.index}`}>{index}</span>
       <span className={styles.main}>
-        <span className={`display d-sm ${fx.title}`}>{title}</span>
+        <span className={`display d-md ${styles.title} ${fx.title}`}>{title}</span>
         {body ? <span className={`${styles.body} ${fx.trail}`}>{body}</span> : null}
       </span>
       <span className={styles.meta}>

@@ -1,9 +1,42 @@
 .section {
   /* Positioned for the shutter edge along its top. */
   position: relative;
-  padding-block: var(--s-8);
+  /* An ink band opens a step shorter than it closes: the bone section above
+     it has already left its own air at the joint. */
+  padding-block: var(--s-7) var(--s-8);
   color: var(--ink);
 }
+
+/* The band's drawing. Laid out only where there is room beside the steps. */
+.art { display: none; }
+
+@media (min-width: 1000px) {
+  /* The steps keep to the left so the drawing has the right of the band to
+     itself. Every line of the list, its rules included, ends here. */
+  .shell > * { max-width: 56%; }
+
+  /* 36% of the shell's width and ending on the shell's right edge, worked
+     out here because the slot hangs off the section and not off the shell. */
+  .art {
+    display: block;
+    position: absolute;
+    inset: auto;
+    right: calc(max(0px, (100% - var(--measure)) / 2) + var(--gutter));
+    top: 50%;
+    translate: 0 -50%;
+    width: calc((min(100%, var(--measure)) - 2 * var(--gutter)) * 0.36);
+    aspect-ratio: 1;
+    --fit: 0.8;
+  }
+}
+
+/* Where no drawing will ever stand beside them the steps have the whole
+   band, as they did before there was a drawing. */
+@media (prefers-reduced-motion: reduce) {
+  .shell > * { max-width: none; }
+}
+
+:global(html:is([data-stage='none'], [data-body='off'])) .shell > * { max-width: none; }
 
 .title {
   margin-top: var(--s-3);
@@ -34,16 +67,21 @@
   width: 100%;
   text-align: left;
   padding-block: var(--s-3);
+  /* The plate ends on the step's own edges now, so the head stands in from
+     them by this much and its words are still inside the plate. */
+  padding-inline: var(--s-2);
   /* Was a pair of rules, one for hover and one for the open step, saying the
      same thing twice. Both are the same state, so both now come from the one
-     flag rowFx sets — including keyboard focus, which neither rule covered. */
+     flag rowFx sets, keyboard focus included, which neither rule covered. */
   color: color-mix(in srgb, var(--ink-2), var(--ink) calc(var(--on, 0) * 100%));
   transition: color var(--t-fast) var(--ease);
 }
 
-/* Bled past the head's own box so the lift has a margin to sit in. */
+/* Inside the step's two hairlines and no wider than they are. It used to
+   bleed a margin past both ends, and a lit plate that overshoots the rules
+   it sits between read as a box laid over the list. */
 .stepHead .plate {
-  inset: 2px calc(var(--s-2) * -1);
+  inset: 2px 0;
 }
 
 .stepIndex {
@@ -57,6 +95,23 @@
 }
 
 .stepLabel { color: inherit; }
+
+/* The title changes size when its step opens or closes, and it travels
+   there with the step instead of snapping. The indent keeps the spring the
+   shared rows give it: the list is restated because this rule outranks
+   theirs. */
+.stepHead .stepLabel {
+  transition:
+    transform var(--t-spring) var(--ease-spring),
+    font-size var(--t-mid) var(--ease);
+}
+
+/* The open title's Japanese twin (the Latin size is `.d-md`), the same
+   numbers the index rows use: Mincho reads a step larger at the same size. */
+:global(html[lang='ja']) .stepOpen .stepLabel {
+  font-size: clamp(1.5rem, 3.3vw, 2.75rem);
+  line-height: 1.25;
+}
 
 /* A plus that becomes a minus. */
 .stepMark {
@@ -109,7 +164,8 @@
 .stepBodyInner { overflow: hidden; }
 
 .stepBodyInner p {
-  padding-left: calc(3.5rem + var(--s-3));
+  padding-left: calc(var(--s-2) + 3.5rem + var(--s-3));
+  padding-right: var(--s-2);
   padding-bottom: var(--s-4);
   max-width: 64ch;
   font-size: 1rem;
@@ -133,11 +189,47 @@
 
 @media (max-width: 640px) {
   .stepHead { grid-template-columns: 2.2rem 1fr 1.5rem; }
-  .stepBodyInner p { padding-left: calc(2.2rem + var(--s-3)); }
+  .stepBodyInner p { padding-left: calc(var(--s-2) + 2.2rem + var(--s-3)); }
+}
+
+/* The narrowest phones. An open title is one word that cannot wrap, and at
+   its full size "Implementation" is wider than the column it has under
+   375px: the column grew to hold it and pushed the mark against the plate's
+   edge at 360px and off the screen at 320px, where the page then scrolled
+   sideways. The open title is sized from the room there is instead.
+
+   `--step-fixed` is everything in the row that is not the title's column:
+   the shell's two gutters, the head's two paddings, the number, the mark
+   and the two gaps. 6.4 is the width of the longest title in ems, with a
+   little to spare. */
+@media (max-width: 374px) {
+  .steps { --step-fixed: 11rem; }
+
+  /* The track may not grow past its share, whatever the title measures. */
+  .stepHead { grid-template-columns: 2.2rem minmax(0, 1fr) 1.5rem; }
+
+  .stepOpen .stepLabel {
+    font-size: min(2rem, calc((100vw - var(--step-fixed)) / 6.4));
+  }
+}
+
+/* Under 341px that leaves the open title no larger than a closed one, so
+   the number's column and the gaps give up some of their width to it. The
+   copy under the head follows the title in. */
+@media (max-width: 340px) {
+  .steps { --step-fixed: 9.2rem; }
+
+  .stepHead {
+    grid-template-columns: 1.4rem minmax(0, 1fr) 1.5rem;
+    column-gap: var(--s-2);
+  }
+
+  .stepBodyInner p { padding-left: calc(var(--s-2) + 1.4rem + var(--s-2)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stepBody { transition: none; }
+  .stepHead .stepLabel { transition: none; }
   /* Open, not half-shuttered: the state still has to read, it just does not
      travel to get there. */
   .stepBodyInner p { clip-path: none; transition: none; }

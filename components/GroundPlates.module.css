@@ -1,0 +1,27 @@
+/* Ink grounds, painted under the shared canvas.
+
+   The container sits at the top of the document and has no height of its
+   own. Each plate inside it is placed in document coordinates under the
+   section it belongs to, so it scrolls with that section, on the compositor
+   when the scroll is a touch, and can never trail it the way something drawn
+   on the canvas would. It shares a layer with the bone backdrop and the
+   canvas (z-index 0) and comes between them in the DOM: over the bone, under
+   the canvas. */
+.plates {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Flat, and the token itself. An ink section that steps aside for its plate
+   has to look exactly as it did while it painted the ink on its own. */
+.plate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--ground-ink);
+}

@@ -1,3 +1,168 @@
+/* =============================================================
+   THE RIDE
+   The masthead and the Working practices list are one stretch of
+   the page as far as the drawing is concerned: the armillary
+   stands in the right half of the screen and stays there while
+   both go by on the left.
+   ============================================================= */
+
+.ride {
+  position: relative;
+  /* The slot's height, named because the slot also has to give the same
+     amount back (see `.rideArt`). */
+  --ride-h: min(64svh, 40vw);
+}
+
+/* The box that says WHEN the armillary is in place. It stops 40svh short of
+   the end of the list on purpose. The Commitment band's own drawing takes
+   over where that band begins, and two stretches that touch would leave the
+   body no scroll to travel in: it would have to jump. This leaves it 40% of a
+   screen. */
+.rideRange {
+  position: absolute;
+  top: 0;
+  bottom: 40svh;
+  left: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
+/* Laid out only where there is a right half to stand in. */
+.rideArt { display: none; }
+
+@media (min-width: 1000px) {
+  /* Sticky, and so in the flow. It hands its own height straight back as a
+     negative margin, which is what lets the masthead start at the top of the
+     page as if the slot were not there.
+
+     44% of the shell's width, ending on the shell's right edge, worked out
+     here because the slot is a child of the ride and not of a shell. */
+  .rideArt {
+    display: block;
+    position: sticky;
+    inset: auto;
+    /* Level with the title: the slot's middle is the middle of "About"
+       (`--about-mid`, measured in page.tsx), kept under the navigation and
+       on the screen. It is stuck at that height from the top of the page,
+       so the logo stays there while the masthead and the list go by. */
+    top: clamp(
+      var(--nav-h),
+      calc(var(--about-mid, 50svh) - var(--ride-h) / 2),
+      calc(100svh - var(--ride-h) - var(--s-2))
+    );
+    height: var(--ride-h);
+    margin-bottom: calc(var(--ride-h) * -1);
+    width: calc((min(100%, var(--measure)) - 2 * var(--gutter)) * 0.44);
+    margin-left: auto;
+    margin-right: calc(max(0px, (100% - var(--measure)) / 2) + var(--gutter));
+    --fit: 0.9;
+  }
+
+  /* The list keeps to the left of the drawing. 52% and not the 56% the slot
+     leaves free: the row rules run the full width of the list, and at 56%
+     their ends came within 48px of the outer ring on a short, wide window. */
+  .practices { width: 52%; }
+
+  /* The lead is 40rem wide wherever it can be. On a window just over 1000px
+     that reaches under the drawing's left edge, so it gives way there. */
+  .lead.lead { max-width: min(40rem, calc(60vw - 7rem)); }
+}
+
+/* Where no drawing will ever stand beside it the list has the whole row,
+   as it did before there was a drawing. */
+@media (prefers-reduced-motion: reduce) {
+  .practices { width: auto; }
+  .lead.lead { max-width: 40rem; }
+}
+
+:global(html:is([data-stage='none'], [data-body='off'])) .practices { width: auto; }
+:global(html:is([data-stage='none'], [data-body='off'])) .lead.lead { max-width: 40rem; }
+
+/* ---- Masthead ----
+   The numbers this route gives the poster masthead (page-shell.module.css).
+   "About" is one short word, so it can be the largest title on the site. */
+
+.mast {
+  --masthead-size: clamp(5rem, 17vw, 17rem);
+  --masthead-leading: 0.8;
+  --masthead-tracking: -0.035em;
+  --masthead-measure: none;
+  --masthead-size-ja: clamp(3.5rem, 11vw, 11rem);
+  --masthead-measure-ja: none;
+}
+
+/* A poster: most of the first screen, with the words standing on its bottom
+   edge. */
+:global(html[data-masthead='poster']) .mast {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 86svh;
+}
+
+/* The drawing as a block above the label, below 1000px. It takes whatever
+   the poster has left over the words, and never less than its own height.
+   The margin under it, with the fit, keeps the outer ring 48px clear of the
+   label. */
+.mastArt {
+  position: relative;
+  inset: auto;
+  flex: 1 0 auto;
+  height: min(34svh, 56vw);
+  margin-bottom: var(--s-4);
+  --fit: 0.86;
+}
+
+@media (max-width: 720px) {
+  .mastArt { height: 24svh; }
+}
+
+@media (max-width: 999px) {
+  /* The block stands in the air between the navigation and the label, so
+     the masthead does not need to leave as much of it. Two classes deep to
+     outrank the shell's own rule whichever stylesheet loads first. */
+  .mast.mast { --masthead-air: var(--s-3); }
+}
+
+@media (min-width: 1000px) {
+  .mastArt { display: none; }
+}
+
+/* Without the drawing there is nothing to fill a poster, and a label that
+   starts part of the way down an empty one reads as a page that failed to
+   load. The masthead goes back to its own height, at every width: on a wide
+   screen the poster's air was a third of the screen with nothing in it and
+   the whole right half beside it. */
+@media (prefers-reduced-motion: reduce) {
+  :global(html[data-masthead='poster']) .mast { min-height: 0; }
+}
+
+:global(html[data-masthead='poster']:is([data-stage='none'], [data-body='off'])) .mast {
+  min-height: 0;
+}
+
+/* A phone, upright or on its side, has no drawing above the title: the
+   owner's call on seeing it there (`PHONE_MASTHEAD_ART` in
+   lib/site/flags.ts). It is then in the position of the pages just above:
+   no poster to fill, and the air the block stood in goes back to the
+   masthead. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  :global(html:not([data-phone-masthead])) .mastArt { display: none; }
+  :global(html[data-masthead='poster']:not([data-phone-masthead])) .mast { min-height: 0; }
+  :global(html:not([data-phone-masthead])) .mast.mast { --masthead-air: var(--s-5); }
+}
+
+/* The narrow screen also takes back the air it gave up to the block. */
+@media (max-width: 999px) and (prefers-reduced-motion: reduce) {
+  .mast.mast { --masthead-air: var(--s-5); }
+}
+
+@media (max-width: 999px) {
+  :global(html:is([data-stage='none'], [data-body='off'])) .mast.mast {
+    --masthead-air: var(--s-5);
+  }
+}
+
 .principles {
   display: flex;
   flex-direction: column;
@@ -5,76 +170,98 @@
 }
 
 /* ---- Team ----
-   Set as text since the photographs came out. Everything that dressed a
-   portrait — the frame, the grayscale-to-colour pass, the contact-sheet
-   dimming and the in-frame parallax that went with it — went with them. */
+   A roster. The photographs came out, and four small columns of text were
+   what was left of a row of portraits. Each person is a full-width row now,
+   with the name at display scale: the names are the picture. */
 
 .team {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s-4) var(--s-3);
-  /* Stretched, not `start`. The bios are different lengths, and equal-height
-     columns are what lets each entry push its link to the bottom so the four
-     line up across the row instead of stepping down with the copy. */
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
 }
 
 .member {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  /* A ruled entry rather than a framed one: without an image the column needs
-     something to sit against, and a hairline is what the rest of the site
-     divides things with. The rule is a DrawnRule, ruled in as the row
-     arrives; this border stays, transparent, to keep the entry's box. */
-  padding-top: var(--s-2);
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1.1fr) minmax(0, 1fr) 10rem;
+  column-gap: var(--s-3);
+  row-gap: var(--s-3);
+  align-items: baseline;
+  padding-block: var(--s-4);
+  /* The rule is a DrawnRule, ruled in as the row arrives; this border stays,
+     transparent, to keep the row's box. */
   border-top: 1px solid transparent;
 }
 
+/* Inside the rules above and below, so the lift ends on the hairlines. */
+.memberPlate { inset: 2px 0; }
+
+/* The number every numbered list on the site carries (IndexRow). */
 .memberIndex {
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in srgb, var(--accent), var(--ink) calc(var(--on, 0) * 45%));
+  font-variant-numeric: lining-nums tabular-nums;
+  /* Stood in from the plate's edge by what the commitment steps use. */
+  padding-left: var(--s-1);
 }
 
-.memberName { font-size: 1.15rem; }
+.memberWho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+/* The names are Latin in both languages, so this size has no Japanese twin. */
+.memberName {
+  font-size: clamp(2.25rem, 5.2vw, 4.75rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
 
 .memberRole {
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--accent);
 }
 
 .memberBio {
-  font-size: 0.875rem;
-  line-height: 1.66;
+  font-size: 1rem;
+  line-height: 1.62;
+  max-width: 46ch;
   color: var(--ink-2);
+}
+
+.memberRef {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: var(--s-1);
 }
 
 /* Set in the metadata register rather than as body text, so it reads as a
    reference attached to the entry instead of as the last line of the bio.
-   `margin-top: auto` pins it to the bottom of its column, which keeps the four
-   links on one line across the row even though the bios are different lengths. */
+   The hit height is 44px, from padding and not from a minimum height, so
+   the label keeps its own line box and sits on the name's baseline. */
 .memberLink {
-  align-self: flex-start;
-  margin-top: auto;
-  padding-top: var(--s-2);
   display: inline-flex;
-  /* Centred rather than on the baseline. A baseline-aligned inline SVG sits on
-     the baseline by its bottom edge, which hangs the whole bug above the
-     x-height of a line set in small caps and makes it read as a superscript. */
-  align-items: center;
+  /* On the baseline, so that the label is what the row's baseline is read
+     from. The bug opts out below. */
+  align-items: baseline;
   gap: 0.4rem;
+  /* 0.82rem either side of an 18px line is the 44px, and the same amount
+     comes back as margin so the row is no taller for it. */
+  padding-block: 0.82rem;
+  margin-block: -0.82rem;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.01em;
+  white-space: nowrap;
   color: var(--ink-3);
   transition: color var(--t-fast) var(--ease);
 }
@@ -82,21 +269,32 @@
 .memberLink:hover,
 .memberLink:focus-visible { color: var(--accent); }
 
-/* Sized off the label rather than in `em`: the label is 9px, and a bug drawn
-   at 9px loses the counters in the letterforms and turns into a smudge. Just
-   above cap height is as small as it survives. `flex: none` because a flex
-   item's default is to shrink, and an SVG with no intrinsic width is exactly
-   the thing that does. */
+/* Sized off the root rather than in `em`: drawn much under this the bug
+   loses the counters in its letterforms and turns into a smudge. `flex:
+   none` because a flex item's default is to shrink, and an SVG with no
+   intrinsic width is exactly the thing that does. */
 .memberMark {
   flex: none;
+  /* Centred rather than on the baseline. A baseline-aligned inline SVG sits on
+     the baseline by its bottom edge, which hangs the whole bug above the
+     x-height of a line set this small and makes it read as a superscript. */
+  align-self: center;
   width: 0.8rem;
   height: 0.8rem;
 }
 
-@media (max-width: 1080px) {
-  .team { grid-template-columns: repeat(2, 1fr); gap: var(--s-5) var(--s-3); }
-}
+/* One column. The number heads the entry and everything else follows it
+   down, the link last and on the left where the rest of the entry is. */
+@media (max-width: 959px) {
+  .member {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-2);
+  }
 
-@media (max-width: 560px) {
-  .team { grid-template-columns: 1fr; }
+  .memberIndex { padding-left: 0; }
+  .memberRef { justify-content: flex-start; padding-right: 0; }
+  .memberLink { margin-block: 0; }
+  /* A touch screen never lights the plate, and where a narrow window does,
+     it bleeds as the commitment steps' plate does at this width. */
+  .memberPlate { inset: 2px calc(var(--s-2) * -1); }
 }

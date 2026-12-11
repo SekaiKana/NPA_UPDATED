@@ -1,4 +1,141 @@
+/* =============================================================
+   CAPABILITIES
+   The masthead, the list of seven, and one drawing that changes
+   with the row being read.
+   ============================================================= */
+
 .index {
   display: flex;
   flex-direction: column;
 }
+
+/* The title's numbers for the poster masthead. The shell reads them only
+   under `html[data-masthead='poster']` (MASTHEAD_POSTER in lib/site/flags.ts),
+   so with that switch off the title is the size every masthead had.
+
+   The measure is what breaks "Development areas" after its first word: the
+   page opens on two short lines the height of a poster's, not one long one. */
+.masthead {
+  --masthead-size: clamp(3.25rem, 8.4vw, 8rem);
+  --masthead-leading: 0.95;
+  --masthead-tracking: -0.022em;
+  --masthead-measure: 5.4em;
+  /* Four kanji on one line, at a little under six tenths of the Latin size:
+     Mincho fills its em, and at the Latin number it would be the largest
+     thing on the site by a distance. The shell sets its leading (1.2). */
+  --masthead-size-ja: clamp(2.5rem, 4.9vw, 4.65rem);
+  --masthead-measure-ja: 12em;
+}
+
+/* The last thing on the page, so the footer follows it. The shell shortens
+   that joint for a section that is the last child of the page, which this
+   one no longer is: it sits inside the grid below. The same number by hand. */
+.list.list { padding-bottom: var(--s-6); }
+
+/* -------------------------------------------------------------
+   NARROW: one drawing, in the masthead
+   A block above the label, the same block every subpage masthead
+   has at this width. It stands in the air the masthead keeps
+   under the navigation and does not add to it: the pull is the
+   block's own margin, so a page where no body is drawn loses the
+   block and has the air back.
+
+   The margins are a step deeper than the shared block's. The
+   drawing fills nine tenths of the slot, and what is left of the
+   slot plus the margin has to keep it 48px clear of the
+   navigation above and the label below.
+   ------------------------------------------------------------- */
+.mastArt {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: min(34svh, 56vw);
+  margin-top: calc(var(--s-4) - var(--masthead-air, 0px));
+  margin-bottom: var(--s-4);
+}
+
+@media (max-width: 720px) {
+  .mastArt { height: 24svh; }
+}
+
+/* On a phone, upright or on its side, the masthead opens on its label and
+   there is no block: the owner's call on seeing the drawing there. The
+   switch is `PHONE_MASTHEAD_ART` in lib/site/flags.ts, and its attribute is
+   written only while the body is allowed on phones at all, so this also
+   covers the case where no slot would register and the block would be an
+   empty one. The block's pull was its own margin, so the masthead has its
+   air back with nothing to undo. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  :global(html:not([data-phone-masthead])) .mastArt { display: none; }
+}
+
+/* The cell beside the list exists only on a wide screen. */
+.rail { display: none; }
+
+/* -------------------------------------------------------------
+   WIDE: the drawing beside the list
+   The masthead and the list share one grid with the drawing's
+   column. The drawing's slot is stuck under the navigation for
+   the whole of both, so the thing being described is always
+   beside the row describing it, and never behind a word.
+   ------------------------------------------------------------- */
+@media (min-width: 1100px) {
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 6.6fr) minmax(0, 5.4fr);
+    column-gap: var(--s-5);
+  }
+
+  .masthead,
+  .list {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  /* The cell reaches past the foot of the grid, over the top of the footer.
+     A stuck slot lets go when it meets the foot of its cell, and a cell that
+     ended with the list let go a screen early: the last row was read beside
+     a drawing already half way out under the navigation. The director keeps
+     the drawing here until the foot of the grid reaches the reading line
+     (0.42 of the screen), so the cell runs the rest of the screen further,
+     and a little more. The drawing then stands still while the footer comes
+     up under it, and goes from there into the footer's mark.
+
+     It is empty and takes no clicks, so nothing in the footer is covered. */
+  .rail {
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    margin-bottom: -60svh;
+    pointer-events: none;
+  }
+
+  /* No ScrollTrigger pin: the browser holds it. */
+  .railArt {
+    --fit: 0.95;
+    position: sticky;
+    inset: auto;
+    top: var(--nav-h);
+    width: 100%;
+    height: calc(100svh - var(--nav-h));
+  }
+
+  .mastArt { display: none; }
+}
+
+/* -------------------------------------------------------------
+   NO BODY
+   The split exists to make room for the drawing. Where none will
+   be drawn (reduced motion, no canvas, the body switched off) the
+   page is one full-width column again, with no column held empty.
+   The block in the masthead is taken out by the global rule for
+   in-flow slots.
+   ------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .split { display: block; }
+  .rail { display: none; }
+}
+
+:global(html:is([data-stage='none'], [data-body='off'])) .split { display: block; }
+:global(html:is([data-stage='none'], [data-body='off'])) .rail { display: none; }

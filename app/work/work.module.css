@@ -1,20 +1,220 @@
 /* =============================================================
-   WORK — coming soon
-   The index styles were removed with the index; this is all the
-   holding page needs.
+   WORK, in preparation
+   One screen, and meant as one: a plate whose border is not yet
+   finished stands in the upper right, and the label, title, lead
+   and the single action are one left column beneath it. Nothing
+   follows but the footer.
+
+   The masthead is two rows. The drawing has the first and the
+   copy the second, so the drawing is never beside or behind the
+   type: it ends a step (--s-4) above the label whatever the
+   screen's height.
    ============================================================= */
 
-.soonLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: var(--s-3);
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--ink);
-  transition: color var(--t-fast) var(--ease);
+.masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: var(--s-4);
+  min-height: 100svh;
+  /* The drawing's row starts at the navigation's foot and is its own air
+     from there, as the slot of every other masthead is. */
+  padding-top: var(--nav-h);
+
+  /* The title's scale (the shell reads these under the poster switch).
+     Japanese takes the Latin number here, which it does nowhere else: the
+     title is three characters and sets narrower than the Latin at the same
+     size. Its leading is 1.2, which the shell fixes for every masthead. */
+  --masthead-size: clamp(3.25rem, 8.4vw, 8rem);
+  --masthead-size-ja: clamp(3.25rem, 8.4vw, 8rem);
+  /* At this size the Latin title is wider than the column the lead keeps. */
+  --masthead-column: none;
 }
 
-.soonLink:hover { color: var(--accent); }
+.art {
+  position: relative;
+  inset: auto;
+  grid-row: 1;
+  justify-self: end;
+  width: 52%;
+  min-height: 0;
+  --fit: 0.9;
+}
+
+.copy {
+  grid-row: 2;
+}
+
+/* Laid out only where the plate is a block above the copy (below). On a wide
+   screen the plate travels down the right of the page to the footer's mark,
+   clear of the type, and nothing has to stop it. */
+.rest { display: none; }
+
+/* The title's descenders reach the foot of its line at this size, and the
+   lead under it needs a little more than the shell's step to stand clear. */
+:global(html[data-masthead='poster']) .copy {
+  gap: calc(var(--s-3) + 0.5rem);
+}
+
+/* The Japanese lead is one sentence after a short one. Filled line by line on
+   a phone it broke inside a phrase, and on the narrowest inside a word. Evened
+   out, its lines end where its phrases do. On a wide screen it is one line
+   and nothing changes. */
+:global(html[lang='ja']) .copy :global(.body) {
+  text-wrap: balance;
+}
+
+/* On a short, wide screen the first row is too low a room: the plate is drawn
+   to the shorter side of its slot and came out the size of a thumbnail. There
+   the slot stops belonging to the first row alone. It hangs from the top of
+   the masthead at a height of its own, in the right third of the measure,
+   which the title and the lead never reach, so the plate keeps its size and
+   still stands in the upper right, well clear of the type. */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .art {
+    grid-row: 1 / -1;
+    align-self: start;
+    width: 34%;
+    height: calc(62svh - var(--nav-h));
+  }
+
+  /* Both are named into the one column. Left to place itself, the copy would
+     find its row taken by the slot and open a second column beside it. */
+  .art,
+  .copy { grid-column: 1; }
+}
+
+/* Below this width the right half of the first row is too small a room for
+   the plate, so it becomes a block of the full measure above the copy. The
+   row no longer stretches: the block has its own height, and the two rows
+   sit together in the middle of the screen. */
+@media (max-width: 999px) {
+  .masthead {
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding-top: calc(var(--nav-h) + var(--s-2));
+  }
+
+  .art {
+    justify-self: stretch;
+    width: 100%;
+    height: min(34svh, 56vw);
+  }
+
+  /* The station that draws nothing (see the page) measures as the copy. */
+  .copy { position: relative; }
+
+  .copy .rest {
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* A phone, upright or on its side, has no drawing above the copy: the
+   owner's call on seeing it there (`PHONE_MASTHEAD_ART` in
+   lib/site/flags.ts; its attribute is written only while the body is allowed
+   on phones at all, so this also covers the case where no slot would
+   register and the block would be an empty one). The row that made room for
+   the block goes with it, as it does further down for a page with no body:
+   the copy stands alone in the middle of the screen. */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+  :global(html:not([data-phone-masthead])) .art { display: none; }
+
+  :global(html:not([data-phone-masthead])) .masthead {
+    grid-template-rows: auto;
+    align-content: center;
+  }
+
+  :global(html:not([data-phone-masthead])) .copy { grid-row: 1; }
+}
+
+/* Where no body will be drawn the slot is taken out of the page (the rule is
+   with PARTICLE SLOTS in globals.css), and the row that made room for it goes
+   with it: the copy stands alone in the middle of the screen rather than
+   under a reserved blank. */
+@media (prefers-reduced-motion: reduce) {
+  .masthead {
+    grid-template-rows: auto;
+    align-content: center;
+  }
+
+  .copy { grid-row: 1; }
+}
+
+:global(html:is([data-stage='none'], [data-body='off'])) .masthead {
+  grid-template-rows: auto;
+  align-content: center;
+}
+
+:global(html:is([data-stage='none'], [data-body='off'])) .copy { grid-row: 1; }
+
+/* =============================================================
+   THE ACTION
+   The one solid button on the page: ink fill, bone text, and the
+   arrow in a bone disc that leans the way the link goes on hover.
+   ============================================================= */
+
+.actionWrap {
+  margin-top: var(--s-3);
+  max-width: 100%;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 56px;
+  max-width: 100%;
+  padding: 0 2rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+/* The Japanese label is longer than a 320px screen has room for on one line.
+   It may wrap, and then it needs air above and below it. */
+.primaryText {
+  padding-block: 0.5rem;
+}
+
+/* On the narrowest phones the English label was a few pixels too long for
+   the pill and left its last word alone on a second line. The pill gives up
+   some of its side padding there and the label keeps to one line. */
+@media (max-width: 340px) {
+  .primary {
+    gap: 0.75rem;
+    padding-inline: 1.25rem;
+  }
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+  transition:
+    transform var(--t-mid) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.primary:hover { background: var(--accent); }
+
+.primary:hover .disc {
+  transform: translateX(4px);
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary:hover .disc { transform: none; }
+}
