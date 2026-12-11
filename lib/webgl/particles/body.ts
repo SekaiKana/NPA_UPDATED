@@ -3,7 +3,7 @@ import type { Fluid } from './fluid';
 import { Pass, PingPong, dataTexture, renderableFloatType } from './gpu';
 import { CURL } from './noise';
 import { mulberry32 } from './shapes/prng';
-import { GROUPS, POINT_GROUP, pointCount, type ShapeDef, type ShapeSample } from './shapes/types';
+import { GROUPS, POINT_GROUP, pointCount, type ShapeDef, type ShapeSample, type Vec3 } from './shapes/types';
 
 /**
  * The particle body: one population of points that can hold any shape, flow
@@ -270,6 +270,10 @@ const POINTS_VERT = /* glsl */ `
   uniform float uPointScale;
   uniform float uPointGrow;   // the same for the grains of the point
 
+  uniform float uOver;        // 0: the drawing. 1: the pass after it, of the lines that stand in front of the point
+  uniform vec2 uOverPoint;    // 1 where a drawing lets its lines pass in front of its point, A and B
+  uniform float uPointNear;   // nearer the lens than this, a grain is in front of the point
+
   uniform vec3 uLight;
   uniform vec3 uLightAccent;
   uniform vec3 uInk;
@@ -339,6 +343,25 @@ const POINTS_VERT = /* glsl */ `
     float point = npaIsPoint(a);
     float m = npaProgress(seed.x, point);
     float excite = p.w;
+    vec3 ua = npaUnpack(a.w);
+    vec3 ub = npaUnpack(b.w);
+
+    // Which of the two passes this grain is drawn in. Points are drawn in the
+    // order they are stored, and the point is stored to come last, so left to
+    // itself it covers whatever crosses it: a ring that has swung round in
+    // front of it as much as one behind, which no solid thing does. A drawing
+    // can ask for the grains of its lines that are nearer the lens than its
+    // point to wait for a second pass, which is drawn after the point and so
+    // over it. Every grain is drawn once, in one pass or the other. Only the
+    // line: the glow and the dust round it stay under the point, which keeps
+    // it a clean dot.
+    float front = 0.0;
+    if (point < 0.5) {
+      float mine = step(0.5, m);
+      float line = 1.0 - step(0.5, mix(ua.y, ub.y, mine));
+      front = mix(uOverPoint.x, uOverPoint.y, mine) * line * step(depth, uPointNear);
+    }
+    if (abs(front - uOver) > 0.5) return;
 
     // A printed dot: depth shows only as size, three quarters at the back of
     // the body to five quarters at the front.
@@ -371,8 +394,6 @@ const POINTS_VERT = /* glsl */ `
       }
       float calm = 1.0 - uCalmDepth * relief;
 
-      vec3 ua = npaUnpack(a.w);
-      vec3 ub = npaUnpack(b.w);
       // The accent comes from the drawing alone. Excitement never changes a
       // grain's hue (uExciteTint is the old behaviour, one number away).
       float accent = clamp(max(mix(ua.z, ub.z, m), excite * uExciteTint), 0.0, 1.0);
@@ -536,12 +557,29 @@ export interface ShapeInfo {
   paper: number;
   /** False for a drawing that has no point: the point fades out as that drawing takes over. */
   bead: boolean;
+  /** Where the point rests in body space, before its group's matrix. */
+  at: Vec3;
+  /** True for a drawing whose lines pass in front of its point (`ShapeDef.overPoint`). */
+  over: boolean;
 }
+
+const ORIGIN: Vec3 = [0, 0, 0];
 
 /** The `ShapeInfo` of a sampled shape. */
 export function shapeInfo(def: ShapeDef, sample: ShapeSample): ShapeInfo {
-  return { line: sample.line, paper: def.paper ?? 0.1, bead: def.bead !== null };
+  return {
+    line: sample.line,
+    paper: def.paper ?? 0.1,
+    bead: def.bead !== null,
+    at: def.bead ?? ORIGIN,
+    over: def.overPoint === true,
+  };
 }
+
+/* How far in front of the point's centre a grain has to be to count as in
+   front of the point, in body units: the point's own radius, near enough (it
+   is 0.058 in the mark and 0.056 elsewhere). */
+const POINT_CLEAR = 0.06;
 
 /**
  * A pointer that pushes the particles directly, for tiers that run without the
@@ -706,6 +744,10 @@ function drawUniforms(seeds: THREE.Texture, sim: SimUniforms, side: number, poin
     uPaperGrow: { value: new THREE.Vector2(1, 1) },
     uPointScale: { value: 0 },
     uPointGrow: { value: 1 },
+    // The first pass. The second has a uniform of its own under this name and shares every other.
+    uOver: { value: 0 },
+    uOverPoint: { value: new THREE.Vector2(0, 0) },
+    uPointNear: { value: 0 },
     // The tokens, as they display.
     uLight: { value: displayColour('#f0efec') },
     uLightAccent: { value: displayColour('#c9a37a') },
@@ -746,6 +788,8 @@ function readInfo(into: ShapeInfo, from: Partial<ShapeInfo> | null | undefined, 
   into.line = from?.line ?? count;
   into.paper = from?.paper ?? 0.1;
   into.bead = from?.bead ?? true;
+  into.at = from?.at ?? ORIGIN;
+  into.over = from?.over ?? false;
 }
 
 export class ParticleBody {
@@ -873,7 +917,12 @@ export class ParticleBody {
   private readonly viewProj = new THREE.Matrix4();
   private readonly localToClip = new THREE.Matrix4();
   private readonly centre = new THREE.Vector3();
+  private readonly pointA = new THREE.Vector3();
+  private readonly pointB = new THREE.Vector3();
   private readonly compileCamera = new THREE.Camera();
+  /** The second pass and its material: the lines in front of the point, drawn over it. */
+  private readonly over: THREE.Points;
+  private readonly overMaterial: THREE.ShaderMaterial;
 
   constructor(renderer: THREE.WebGLRenderer, { size = 512, seed = 3 }: { size?: number; seed?: number } = {}) {
     const type = renderableFloatType(renderer);
@@ -883,8 +932,8 @@ export class ParticleBody {
     this.size = size;
     this.count = size * size;
     this.type = type;
-    this.infoA = { line: this.count, paper: 0.1, bead: true };
-    this.infoB = { line: this.count, paper: 0.1, bead: true };
+    this.infoA = { line: this.count, paper: 0.1, bead: true, at: ORIGIN, over: false };
+    this.infoB = { line: this.count, paper: 0.1, bead: true, at: ORIGIN, over: false };
 
     // Four numbers per particle that never change: what makes each one itself.
     const rand = mulberry32(seed);
@@ -904,7 +953,9 @@ export class ParticleBody {
        addresses are laid down last particle first, because points are drawn in
        the order they are stored and a shape stores its point first: this way
        the dust goes down first, then the halo, then the line, and the point is
-       drawn last, on top of whatever crosses it. */
+       drawn last, on top of whatever crosses it. (A drawing whose lines pass
+       in front of its point has those grains drawn after it, by the second
+       pass below.) */
     const refs = new Float32Array(this.count * 3);
     for (let k = 0; k < this.count; k += 1) {
       const i = this.count - 1 - k;
@@ -915,26 +966,42 @@ export class ParticleBody {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(refs, 3));
 
     this.drawUniforms = drawUniforms(this.seedTexture, this.simUniforms, size, pointCount(this.count));
-    this.material = new THREE.ShaderMaterial({
-      vertexShader: POINTS_VERT,
-      fragmentShader: POINTS_FRAG,
-      uniforms: this.drawUniforms,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      // The shader writes the numbers that are to be displayed; nothing downstream may remap them.
-      toneMapped: false,
-      blending: THREE.CustomBlending,
-      blendEquation: THREE.AddEquation,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    });
+    const drawn = (uniforms: Record<string, THREE.IUniform>) =>
+      new THREE.ShaderMaterial({
+        vertexShader: POINTS_VERT,
+        fragmentShader: POINTS_FRAG,
+        uniforms,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        // The shader writes the numbers that are to be displayed; nothing downstream may remap them.
+        toneMapped: false,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      });
+    this.material = drawn(this.drawUniforms);
 
     this.points = new THREE.Points(this.geometry, this.material);
     // The geometry holds texture addresses, not positions, so its bounds mean nothing.
     this.points.frustumCulled = false;
+
+    /* The second pass: the same grains and the same numbers, drawn straight
+       after the first, for the lines that stand in front of the point (see
+       `front` in the shader). It shares every uniform with the first but the
+       one that says which pass it is, and one program serves both. It hangs
+       from the first so that whoever shows, hides or moves the body moves
+       both, and it is switched off whenever no drawing in play asks for it,
+       so a body that does not need it does not pay for it. */
+    this.overMaterial = drawn({ ...this.drawUniforms, uOver: { value: 1 } });
+    this.over = new THREE.Points(this.geometry, this.overMaterial);
+    this.over.frustumCulled = false;
+    this.over.renderOrder = 1;
+    this.over.visible = false;
+    this.points.add(this.over);
 
     this.pointLimit = pointSizeLimit(renderer);
     this.maxPx = Math.min(64, this.pointLimit);
@@ -1119,6 +1186,21 @@ export class ParticleBody {
     m.uKeep.value.set(keepA, keepB);
     m.uHaloKeep.value.set(Math.min(0.2, this.paperHalo * keepA), Math.min(0.2, this.paperHalo * keepB));
     m.uPointOn.value.set(this.infoA.bead ? 1 : 0, this.infoB.bead ? 1 : 0);
+
+    /* The second pass, where a drawing in play lets its lines pass in front
+       of its point. The point is where its drawing puts it, carried by its
+       own group, and between two drawings it is between the two places. A
+       grain is in front of it once it is nearer the lens than the point's
+       centre by the point's radius. */
+    const wantsOver = this.infoA.over || this.infoB.over;
+    this.over.visible = wantsOver;
+    m.uOverPoint.value.set(this.infoA.over ? 1 : 0, this.infoB.over ? 1 : 0);
+    if (wantsOver) {
+      this.pointA.fromArray(this.infoA.at).applyMatrix4(this.groupsA[POINT_GROUP]);
+      this.pointB.fromArray(this.infoB.at).applyMatrix4(this.groupsB[POINT_GROUP]);
+      this.pointA.lerp(this.pointB, clamp(mix, 0, 1)).applyMatrix4(body).applyMatrix4(camera.matrixWorldInverse);
+      m.uPointNear.value = -this.pointA.z - POINT_CLEAR * radius;
+    }
     // Where even every grain is not enough, the shortfall is made up in the dots' area.
     const grow = Math.max(1, this.paperGrow);
     m.uPaperGrow.value.set(
@@ -1245,6 +1327,7 @@ export class ParticleBody {
     this.seedTexture.dispose();
     this.sim.dispose();
     this.material.dispose();
+    this.overMaterial.dispose();
     this.geometry.dispose();
   }
 

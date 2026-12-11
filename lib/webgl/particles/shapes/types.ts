@@ -119,6 +119,16 @@ export interface ShapeDef {
   bead?: Vec3 | null;
 
   /**
+   * The drawing's lines pass in front of its point. The point is drawn last
+   * and so over everything, which is right for a drawing that never puts a
+   * line between the point and the lens. Where a part swings round in front
+   * of it (the armillary's rings), set this: the line grains that are nearer
+   * the lens than the point are then drawn after it, and cover it as a solid
+   * thing would.
+   */
+  overPoint?: boolean;
+
+  /**
    * The share of line grains drawn on the bone page when the body's radius is
    * 300 CSS px and the population is 262,144. The body scales it with the
    * drawing's area on screen and with the population, so the stippling keeps

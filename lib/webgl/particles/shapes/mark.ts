@@ -244,10 +244,30 @@ const UP = { x: 0, y: 1, z: 0 } as unknown as Vector3;
 
 /* The gyroscope's cycle. The gimbals go round and come back to the logo in
    CYCLE seconds, the logo is held still for HOLD, and they go again. FIRST is
-   how long the logo is held when the drawing first arrives. */
+   how long the logo is held when the drawing first arrives.
+
+   On a phone that first hold is a second and a half shorter (the owner's
+   call, Dec 2026): the drawing is the first thing on the screen there and a
+   thumb is already on its way, so the logo that stood still for two and a
+   half seconds was often scrolled past before it had moved. A phone is what
+   the rest of the site takes it to be: 720px wide or less, or a touch screen
+   no more than 500px high. */
 const CYCLE = 18;
 const HOLD = 1.2;
 const FIRST = 2.5;
+const FIRST_ON_PHONE = 1;
+const PHONE = '(max-width: 720px), (pointer: coarse) and (max-height: 500px)';
+
+/* Asked once and then read, which costs nothing: the list keeps itself up to
+   date. There is no window where a sampler runs in a worker or under Node. */
+let phone: MediaQueryList | null | undefined;
+
+function first(): number {
+  if (phone === undefined) {
+    phone = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null;
+  }
+  return phone?.matches ? FIRST_ON_PHONE : FIRST;
+}
 
 /**
  * How far through its turning the instrument is, 0 to 1. It leaves the logo
@@ -255,7 +275,7 @@ const FIRST = 2.5;
  * not a stop, and it stays at 1 (which is the logo again) through the hold.
  */
 function progress(time: number): number {
-  const t = time - FIRST;
+  const t = time - first();
   if (t <= 0) return 0;
   const p = t % (CYCLE + HOLD);
   if (p >= CYCLE) return 1;
@@ -269,7 +289,7 @@ function progress(time: number): number {
  * what is left, so at each pause the logo is also square to the lens.
  */
 function stillness(time: number): number {
-  const t = time - FIRST;
+  const t = time - first();
   if (t <= 0) return 1;
   const p = t % (CYCLE + HOLD);
   if (p >= CYCLE) return 1;
@@ -281,6 +301,10 @@ export const armillary: ShapeDef = {
   key: 'armillary',
   sample: sampleArmillary,
   bead: [0, 0, 0],
+  /* Each ring swings round in front of the point once a turn, and the point
+     used to show through it as if the ring were behind (the owner's note, Dec
+     2026). The near half of a ring now covers the point as it passes. */
+  overPoint: true,
   paper: 0.1,
   animate(groups, time) {
     /* A gimbal. The outer ring goes once round the stroke in a cycle, and the
