@@ -60,7 +60,20 @@ export const metadata: Metadata = {
     'web applications',
     'interactive 3D',
   ],
-  alternates: { canonical: '/' },
+  alternates: {
+    canonical: '/',
+    languages: {
+      en: '/',
+      ja: '/ja',
+      'x-default': '/',
+    },
+  },
+  /* The content value from Search Console's HTML-tag method, not the tag.
+     Set NEXT_PUBLIC_GSC_VERIFICATION in Vercel and redeploy. Unset, no tag
+     is rendered. */
+  verification: {
+    google: process.env.NEXT_PUBLIC_GSC_VERIFICATION || undefined,
+  },
   icons: { icon: '/NPA-transparent.png', apple: '/NPA-transparent.png' },
   openGraph: {
     title: 'Neural Point Analytica | Custom software development in Tokyo',

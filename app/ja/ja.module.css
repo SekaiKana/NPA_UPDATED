@@ -1,0 +1,66 @@
+/* Japanese landing pages. The masthead, the index and the type are the
+   subpage shell's. This file only sets the title's scale for these routes
+   and the few pieces the shell does not have: a row that is a link, and the
+   closing note before the footer's own prompt. */
+
+.masthead {
+  /* Poster numbers, read by the shell while `data-masthead="poster"`.
+     The Japanese titles are a short line, at the size the capabilities
+     masthead uses, so they stay clear of the drawing on the right. */
+  --masthead-size: clamp(3.25rem, 8.4vw, 8rem);
+  --masthead-leading: 0.95;
+  --masthead-tracking: -0.022em;
+  --masthead-measure: 10em;
+  --masthead-size-ja: clamp(2.5rem, 4.9vw, 4.65rem);
+  --masthead-measure-ja: 12em;
+}
+
+.index {
+  display: flex;
+  flex-direction: column;
+}
+
+/* IndexRow paints its own rule. The anchor only makes the row a hit target. */
+.indexLink {
+  display: block;
+  color: inherit;
+}
+
+.inlineLink {
+  color: var(--ink);
+}
+
+.closeBody {
+  margin-top: var(--s-3);
+  max-width: 40rem;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  transition: color var(--t-fast) var(--ease);
+}
+
+.action:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 999px) {
+  .action {
+    position: relative;
+  }
+
+  .action::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}
