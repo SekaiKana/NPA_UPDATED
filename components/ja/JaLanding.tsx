@@ -43,7 +43,7 @@ export default function JaLanding({
   artId: string;
   shape: ShapeKey;
   label: string;
-  title: string;
+  title: ReactNode;
   lead: string;
   sections: readonly JaSection[];
   cta: { label: string; body: string; link: string };

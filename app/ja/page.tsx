@@ -50,7 +50,7 @@ export default function JaOverviewPage() {
         artId="ja-overview"
         shape="blueprint"
         label="サービス"
-        title="中小企業の開発"
+        title={<>中小企業向け<br />AI・システム開発</>}
         lead="Neural Point Analytica（NPA）は、東京のソフトウェア開発チームです。中小企業の業務に合わせて、AIエージェントの導入、業務の自動化、受託開発、Webサイトの制作を行います。画面と裏側の処理を、同時に設計します。"
         sections={[
           {

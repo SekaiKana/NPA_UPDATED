@@ -11,8 +11,11 @@
   --masthead-leading: 0.95;
   --masthead-tracking: -0.022em;
   --masthead-measure: 10em;
-  --masthead-size-ja: clamp(2.5rem, 4.9vw, 4.65rem);
-  --masthead-measure-ja: 12em;
+  /* The overview and Web titles run longer than a single poster line.
+     9em keeps each line clear of the drawing; the pages break them
+     themselves so the break falls on a phrase. */
+  --masthead-size-ja: clamp(2.35rem, 4.4vw, 4.15rem);
+  --masthead-measure-ja: 9em;
 }
 
 .index {
