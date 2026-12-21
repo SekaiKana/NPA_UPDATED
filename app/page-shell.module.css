@@ -37,6 +37,10 @@
    Latin cap cuts a Japanese title mid-word. An em is a kanji wide. */
 :global(html[lang='ja']) .title { max-width: 12em; }
 
+/* /ja marks its own root, not <html>: the shell around it is still the
+   English document until the visitor's language preference says otherwise. */
+:global([lang='ja']) .title { max-width: 12em; }
+
 .lead {
   max-width: 40rem;
 }
@@ -106,6 +110,16 @@
    inside a reveal mask one line box tall, and at a tighter leading the mask
    shaves the tops of the glyphs. */
 :global(html[data-masthead='poster'][lang='ja']) .title {
+  font-size: var(--masthead-size-ja, clamp(2.75rem, 7vw, 6rem));
+  line-height: 1.2;
+  letter-spacing: var(--masthead-tracking-ja, -0.014em);
+  max-width: var(--masthead-measure-ja, 12em);
+}
+
+/* Same numbers when the Japanese root is a descendant of <html lang="en">,
+   which is how /ja is served. The attribute form above still wins when the
+   whole document is Japanese; the values are the same. */
+:global(html[data-masthead='poster'] [lang='ja']) .title {
   font-size: var(--masthead-size-ja, clamp(2.75rem, 7vw, 6rem));
   line-height: 1.2;
   letter-spacing: var(--masthead-tracking-ja, -0.014em);

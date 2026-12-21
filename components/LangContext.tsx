@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
 import {
   getLang,
   getServerLang,
@@ -417,6 +418,30 @@ const META_ROUTES: Record<string, string> = {
 
 const LangContext = createContext<LangContextValue | undefined>(undefined);
 
+/** Server-rendered Japanese documents. The toggle must not replace their titles. */
+function isJaRoute(pathname: string): boolean {
+  return pathname === '/ja' || pathname.startsWith('/ja/');
+}
+
+function documentLang(lang: Lang): 'ja' | 'en' {
+  return lang === 'JP' ? 'ja' : 'en';
+}
+
+/**
+ * Sets `<html lang>` before the page's own layout effects measure type.
+ *
+ * A passive effect runs too late: display headlines split themselves into
+ * lines in a layout effect, and the Japanese sizes only apply while `lang`
+ * is `ja`. This component is the provider's first child, so its layout
+ * effect runs before the page's.
+ */
+function DocumentLang({ lang }: { lang: Lang }) {
+  useIsomorphicLayoutEffect(() => {
+    document.documentElement.lang = documentLang(lang);
+  }, [lang]);
+  return null;
+}
+
 export function LangProvider({ children }: { children: ReactNode }) {
   const lang = useSyncExternalStore(subscribeLang, getLang, getServerLang);
   const pathname = usePathname();
@@ -433,7 +458,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
      the server, which is what crawlers read. This only covers the client-side
      half: swapping to Japanese, and keeping the title right across a
      client-side navigation. It is keyed on the route so it stops stamping the
-     homepage title onto every page.
+     homepage title onto every page. /ja is not part of that: those routes
+     are Japanese in the HTML itself, and this effect leaves their titles
+     alone.
 
      Writing to `document.title` once is not enough. React commits the <title>
      element from the route's metadata during hydration, which lands *after*
@@ -441,11 +468,14 @@ export function LangProvider({ children }: { children: ReactNode }) {
      observer below re-asserts the translated title whenever something else
      rewrites the head, and the equality guard keeps that from looping. */
   useEffect(() => {
+    /* /ja keeps the title and description its server metadata rendered.
+       Falling through to `home` would stamp the homepage's English title
+       onto a Japanese document, including for a crawler that runs script. */
+    if (isJaRoute(pathname)) return;
+
     const route = META_ROUTES[pathname] ?? 'home';
     const title = t(`meta.${route}.title`);
     const description = t(`meta.${route}.desc`);
-
-    document.documentElement.lang = lang === 'JP' ? 'ja' : 'en';
 
     const apply = () => {
       if (document.title !== title) document.title = title;
@@ -471,6 +501,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
   return (
     <LangContext.Provider value={{ lang, setLang: writeLang, t }}>
+      <DocumentLang lang={lang} />
       {children}
     </LangContext.Provider>
   );

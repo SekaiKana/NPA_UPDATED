@@ -229,8 +229,30 @@
   flex-wrap: wrap;
   gap: var(--s-2);
   justify-content: space-between;
+  align-items: baseline;
   padding-top: var(--s-3);
   border-top: 1px solid var(--rule-faint);
+}
+
+/* The Japanese landing pages. Same size as the copyright line, so the row
+   stays one line on a wide screen and wraps under it on a narrow one. */
+.jaIndex {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  row-gap: 0.35rem;
+}
+
+.jaIndex a {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+
+.jaIndex a[aria-current='page'] {
+  color: var(--ink);
 }
 
 /* ---- The mark ----
@@ -340,5 +362,11 @@
     content: '';
     position: absolute;
     inset: -8px -16px;
+  }
+
+  .jaIndex a::before {
+    content: '';
+    position: absolute;
+    inset: -10px -8px;
   }
 }

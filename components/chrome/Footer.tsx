@@ -24,6 +24,14 @@ const INDEX = [
   { href: '/contact', key: 'nav.contact' },
 ];
 
+/* Japanese documents a crawler can request. Kept off the pill: the pill is
+   the homepage's navigation, and these are a language, not a fourth section. */
+const JA_LINKS = [
+  { href: '/ja', label: '概要' },
+  { href: '/ja/ai-agent', label: 'AIエージェント' },
+  { href: '/ja/dx-web', label: 'Webサイト' },
+];
+
 /**
  * Site footer, doubling as the closing call to action.
  *
@@ -187,6 +195,18 @@ export default function Footer() {
 
         <div className={styles.base}>
           <span className="meta">{t('footer.copy')}</span>
+          <nav className={styles.jaIndex} aria-label="日本語のページ">
+            {JA_LINKS.map((link) => (
+              <TransitionLink
+                key={link.href}
+                href={link.href}
+                className="link-u"
+                aria-current={pathname === link.href ? 'page' : undefined}
+              >
+                {link.label}
+              </TransitionLink>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

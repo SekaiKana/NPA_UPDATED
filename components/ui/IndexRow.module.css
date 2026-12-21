@@ -115,6 +115,11 @@
   line-height: 1.25;
 }
 
+:global([lang='ja']) .title {
+  font-size: clamp(1.5rem, 3.3vw, 2.75rem);
+  line-height: 1.25;
+}
+
 /* The site's body size. It was a size under it, which was right beside a
    title half this large. */
 .body {

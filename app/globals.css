@@ -282,6 +282,12 @@ html[lang='ja'] .d-head {
   line-height: 1.2;
 }
 
+/* /ja carries lang on the page, not on <html>. */
+[lang='ja'] .d-head {
+  font-size: clamp(1.9rem, 4.6vw, 4.125rem);
+  line-height: 1.2;
+}
+
 /* EB Garamond's italic is a true cursive with its own skeleton, not a slant.
    It reads as emphasis on shape alone, so it takes the regular weight. */
 .display em,
@@ -308,6 +314,13 @@ html[lang='ja'] .d-head {
    lines. Engines without `auto-phrase` fall back to ordinary breaking, which
    is what every Japanese line on the site used before. */
 html[lang='ja'] body {
+  line-break: strict;
+  word-break: auto-phrase;
+}
+
+/* Inherited, so a Japanese region inside an English document breaks the
+   same way. `line-break` and `word-break` both inherit. */
+[lang='ja'] {
   line-break: strict;
   word-break: auto-phrase;
 }
