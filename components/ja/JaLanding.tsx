@@ -13,7 +13,7 @@ import styles from '@/app/ja/ja.module.css';
 
 export type JaRow = {
   title: string;
-  body: ReactNode;
+  body?: ReactNode;
   href?: string;
 };
 
